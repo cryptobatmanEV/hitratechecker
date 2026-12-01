@@ -36,7 +36,7 @@ async function publicNbaDvp(teamId, position) {
       const rows = table.split('<tr>');
       const displayName = String(team?.displayName || '').toLowerCase();
       const row = rows.find(r => r.toLowerCase().includes(`alt="${displayName}"`)) || '';
-      const cells = [...row.matchAll(/<td[^>]*data-v="([^"]+)"[^>]*>[\\s\\S]*?<small>([^<]+)<\\/small>/gi)];
+      const cells = [...row.matchAll(/<td[^>]*data-v="([^"]+)"[^>]*>[\s\S]*?<small>([^<]+)<\/small>/gi)];
       const threes = cells[3];
       if (threes) {
         const value = Number(threes[1]);
