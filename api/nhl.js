@@ -39,7 +39,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const { action, q, playerId } = req.query;
+  const { action, q, playerId, teamAbbrev } = req.query;
 
   try {
     // ── Search ──────────────────────────────────────────────────────────────
@@ -53,10 +53,21 @@ export default async function handler(req, res) {
       const [skaterData, goalieData] = await Promise.all([skaterRes.json(), goalieRes.json()]);
       return res.json({
         players: [
-          ...(skaterData.data || []).map(p => ({ id: p.playerId, name: p.skaterFullName, sub: `${p.positionCode} · ${p.teamAbbrevs || 'N/A'}` })),
-          ...(goalieData.data || []).map(p => ({ id: p.playerId, name: p.goalieFullName, sub: `G · ${p.teamAbbrevs || 'N/A'}` })),
+          ...(skaterData.data || []).map(p => ({ id: p.playerId, name: p.skaterFullName, sub: `${p.positionCode} · ${p.teamAbbrevs || 'N/A'}`, teamAbbrev: (p.teamAbbrevs || '').split(',')[0] })),
+          ...(goalieData.data || []).map(p => ({ id: p.playerId, name: p.goalieFullName, sub: `G · ${p.teamAbbrevs || 'N/A'}`, teamAbbrev: (p.teamAbbrevs || '').split(',')[0] })),
         ]
       });
+    }
+
+    if (action === 'nextgame') {
+      if (!teamAbbrev) return res.json(null);
+      const data = await fetch(`${WEB_BASE}/club-schedule-season/${encodeURIComponent(teamAbbrev)}/${SEASON}`, { headers: HEADERS }).then(r => r.json());
+      const now = Date.now();
+      const game = (data.games || []).filter(g => new Date(g.startTimeUTC || 0).getTime() >= now - 6 * 60 * 60 * 1000).sort((a,b) => new Date(a.startTimeUTC) - new Date(b.startTimeUTC))[0];
+      if (!game) return res.json(null);
+      const isHome = game.homeTeam?.abbrev === teamAbbrev;
+      const opp = isHome ? game.awayTeam : game.homeTeam;
+      return res.json({ oppId: opp?.abbrev || '', opp: opp?.placeName?.default || opp?.commonName?.default || opp?.abbrev || '', date: (game.startTimeUTC || '').slice(0,10), isHome });
     }
 
     // ── Current season game log ───────────────────────────────────────────

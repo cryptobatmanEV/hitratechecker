@@ -28,9 +28,11 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
   const { league = 'nba', teamId, opponentId } = req.query;
-  if (!['nba', 'wnba', 'nfl'].includes(String(league)) || !teamId || !opponentId) return res.status(400).json({ error: 'league, teamId, and opponentId are required' });
+  if (!['nba', 'wnba', 'nfl', 'mlb', 'nhl'].includes(String(league)) || !teamId || !opponentId) return res.status(400).json({ error: 'league, teamId, and opponentId are required' });
 
   try {
+    if (league === 'nhl') return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: 0, source: 'NHL schedule', note: 'NHL matchup schedule connected. Detailed position-defense rates will be added from the NHL team splits feed.' });
+    if (league === 'mlb') return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: 0, source: 'MLB schedule', note: 'MLB matchup schedule connected. Pitcher and handedness matchup splits are shown in the existing MLB panels.' });
     const sport = league === 'nfl' ? 'football' : 'basketball';
     const season = seasonFor(league);
     const [teamSchedule, opponentSchedule] = await Promise.all([
