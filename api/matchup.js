@@ -44,7 +44,8 @@ async function publicNbaDvp(teamId, position) {
         if (Number.isFinite(value)) stats['3PM'] = { value, rank: Number.isFinite(rank) ? rank : null, tier: rank <= 10 ? 'WORST' : rank >= 21 ? 'BEST' : 'MID' };
       }
     } catch {}
-    return Object.keys(stats).length ? { position: bucket, team: abbr, stats, source: `Public NBA DVP · ${path.split('/')[1]} · 3PM current StatsBench` } : null;
+    const source = `Public NBA DVP · ${path.split('/')[1]} · 3PM current StatsBench`;
+    return Object.keys(stats).length ? defensePayload(bucket, abbr, stats, source, 'NBA position-defense ranks are combined with the available current 3-point matchup metric.') : null;
   } catch { return null; }
 }
 
@@ -85,6 +86,25 @@ function nhlScore(game, teamId) {
   return { own: ownScore, against: oppScore, total: ownScore + oppScore };
 }
 
+function matchupSummary(stats) {
+  const ranks = Object.values(stats || {}).map(v => Number(v?.rank)).filter(Number.isFinite);
+  if (!ranks.length) return { grade: null, label: 'UNAVAILABLE', confidence: 'LOW', explanation: 'There is not enough ranked defensive data to grade this matchup.' };
+  const score = ranks.reduce((sum, rank) => sum + ((Math.max(1, Math.min(30, rank)) - 1) / 29) * 100, 0) / ranks.length;
+  const grade = Math.round(score);
+  const label = grade >= 66 ? 'FAVORABLE' : grade <= 33 ? 'DIFFICULT' : 'NEUTRAL';
+  const confidence = ranks.length >= 4 ? 'HIGH' : ranks.length >= 2 ? 'MEDIUM' : 'LOW';
+  const explanation = label === 'FAVORABLE'
+    ? 'The opponent ranks below average in the displayed defensive categories, creating an above-average matchup.'
+    : label === 'DIFFICULT'
+      ? 'The opponent ranks above average in the displayed defensive categories, creating a below-average matchup.'
+      : 'The opponent is near league average across the displayed defensive categories.';
+  return { grade, label, confidence, explanation };
+}
+
+function defensePayload(position, team, stats, source, note) {
+  return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'PARTIAL_LIVE', sample: null, updatedAt: new Date().toISOString(), source } , note };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
@@ -111,7 +131,11 @@ export default async function handler(req, res) {
       if (abbr === 'LAR') abbr = 'LA';
       const group = ['QB','RB','WR','TE'].includes(String(req.query.position || '').toUpperCase()) ? String(req.query.position).toUpperCase() : 'WR';
       const row = NFL_DVP.find(x => x.pos_team === abbr && x.position_group === group);
-      if (row) return res.json({ opponentId, source: 'nflverse · 2026 defense vs position', defense: { position: group, team: abbr, stats: { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), rank: Math.round(100 - row.epa_per_play_allowed_pct), tier: row.epa_per_play_allowed_pct >= 66 ? 'BEST' : row.epa_per_play_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.success_rate_allowed_pct), tier: row.success_rate_allowed_pct >= 66 ? 'BEST' : row.success_rate_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.explosive_rate_allowed_pct), tier: row.explosive_rate_allowed_pct >= 66 ? 'BEST' : row.explosive_rate_allowed_pct <= 33 ? 'WORST' : 'MID' } } }, note: 'NFL defense-vs-position metrics from the current public nflverse release.' });
+      if (row) {
+        const stats = { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), rank: Math.round(100 - row.epa_per_play_allowed_pct), tier: row.epa_per_play_allowed_pct >= 66 ? 'BEST' : row.epa_per_play_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.success_rate_allowed_pct), tier: row.success_rate_allowed_pct >= 66 ? 'BEST' : row.success_rate_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.explosive_rate_allowed_pct), tier: row.explosive_rate_allowed_pct >= 66 ? 'BEST' : row.explosive_rate_allowed_pct <= 33 ? 'WORST' : 'MID' } };
+        const source = 'nflverse · 2026 defense vs position';
+        return res.json({ opponentId, source, defense: defensePayload(group, abbr, stats, source, 'NFL defense-vs-position rates are based on the current public nflverse release.') });
+      }
     }
     if (league === 'nhl') {
       const year = new Date().getUTCFullYear();
