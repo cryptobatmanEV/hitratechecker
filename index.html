@@ -269,7 +269,7 @@ function seasonForSport(sport,date){
   const year=Number(String(date).slice(0,4)),month=Number(String(date).slice(5,7));
   return ['NFL','CFB','NBA','NHL'].includes(sport)&&month<7?year-1:year;
 }
-function opportunityData(sport, mlbGroup, player, games) {
+function opportunityData(sport, mlbGroup, player, games, statLabel) {
   const sorted=[...(games||[])].filter(g=>g?._date).sort((a,b)=>String(b._date).localeCompare(String(a._date)));
   if(!sorted.length)return null;
   const season=seasonForSport(sport,sorted[0]._date);
@@ -286,6 +286,30 @@ function opportunityData(sport, mlbGroup, player, games) {
   }
   else if(sport==='NHL')definitions=[['TOI','Time on ice (min)',g=>toMinutes(g.stat?.toi)],['SHIFTS','Shifts',g=>g.stat?.shifts],['SHOTS','Shots on goal',g=>g.stat?.shots],['SHOTS FACED','Shots against',g=>g.stat?.shotsAgainst]];
   else if(sport==='MLB')definitions=mlbGroup==='pitching'?[['PITCHES','Pitches thrown',g=>g.stat?.numberOfPitches],['BATTERS','Batters faced',g=>g.stat?.battersFaced],['OUTS','Outs recorded',g=>g.stat?.outs]]:[['PA','Plate appearances',g=>g.stat?.plateAppearances],['AB','At bats',g=>g.stat?.atBats],['PITCHES SEEN','Pitches faced',g=>g.stat?.numberOfPitches]];
+  const stat=String(statLabel||'').toLowerCase();
+  let relevant=[];
+  if(sport==='NFL'||sport==='CFB'){
+    if(stat.includes('pass')||stat.includes('interception'))relevant.push('PASS ATT');
+    if(stat.includes('rush')||stat.includes('carr'))relevant.push('CARRIES');
+    if(stat.includes('rec')||stat.includes('target'))relevant.push('TARGETS');
+    if(stat.includes('kick')||stat.includes('field goal'))relevant.push('FG ATT','XP ATT');
+    if(stat==='touchdowns')relevant.push(position==='QB'?'PASS ATT':position==='RB'?'CARRIES':'TARGETS');
+  }else if(sport==='NBA'||sport==='WNBA'){
+    if(stat.includes('3-'))relevant.push('3PA');
+    else if(stat.includes('point')||stat==='pra'||stat==='pr'||stat==='pa'||stat.includes('fantasy'))relevant.push('FGA','3PA','FTA');
+    else if(stat.includes('fg'))relevant.push('FGA');
+    else if(stat.includes('ft'))relevant.push('FTA');
+    else if(stat==='minutes')relevant.push('MIN');
+  }else if(sport==='NHL'){
+    if(stat==='shots on goal')relevant.push('SHOTS');
+    if(stat.includes('save')||stat.includes('goals against'))relevant.push('SHOTS FACED');
+  }else if(sport==='MLB'){
+    relevant=mlbGroup==='pitching'?['PITCHES','BATTERS']:['PA','AB'];
+    if(stat.includes('out'))relevant=['OUTS'];
+    if(stat.includes('pitch'))relevant=[mlbGroup==='pitching'?'PITCHES':'PITCHES SEEN'];
+    if(stat.includes('walk'))relevant.push('PITCHES SEEN');
+  }
+  definitions=definitions.filter(([key])=>relevant.includes(key));
   const average=values=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
   const median=values=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;};
   const metrics=definitions.map(([key,label,get])=>{
@@ -966,19 +990,11 @@ function App(){
   const careerR=careerAllG.length>0?hitRate(careerAllG,getCV,lineNum,ou):null;
   const h2hR=h2hG.length?hitRate(h2hG,getVal,lineNum,ou):null;
   const analysisValues=chartGames.map(getVal).filter(v=>v!=null).map(Number).filter(Number.isFinite);
-  const analysisAvg=analysisValues.length?analysisValues.reduce((a,b)=>a+b,0)/analysisValues.length:null;
-  const analysisSorted=[...analysisValues].sort((a,b)=>a-b);
-  const analysisMedian=analysisSorted.length?(analysisSorted[Math.floor((analysisSorted.length-1)/2)]+analysisSorted[Math.floor(analysisSorted.length/2)])/2:null;
-  const analysisMin=analysisSorted.length?analysisSorted[0]:null;
-  const analysisMax=analysisSorted.length?analysisSorted[analysisSorted.length-1]:null;
-  const analysisStd=analysisAvg!=null?Math.sqrt(analysisValues.reduce((sum,value)=>sum+(value-analysisAvg)**2,0)/analysisValues.length):null;
-  const analysisHits=Number.isFinite(lineNum)&&analysisValues.length?analysisValues.filter(v=>ou==='over'?v>lineNum:v<lineNum).length:null;
   const distribution=Number.isFinite(lineNum)&&analysisValues.length?[
     {label:'BELOW LINE',count:analysisValues.filter(v=>v<lineNum).length},
     {label:'AT LINE',count:analysisValues.filter(v=>v===lineNum).length},
     {label:'ABOVE LINE',count:analysisValues.filter(v=>v>lineNum).length}
   ]:null;
-  const analysisEdge=analysisAvg!=null&&Number.isFinite(lineNum)?analysisAvg-lineNum:null;
   const latestLogDate=gameLog.map(g=>String(g._date||'')).sort().at(-1);
   const splitSeason=latestLogDate?seasonForSport(sport,latestLogDate):null;
   const splitSeasonGames=hasData?gameLog.filter(g=>g._date&&seasonForSport(sport,g._date)===splitSeason):[];
@@ -990,7 +1006,7 @@ function App(){
   const trendDifference=l5&&l10?l5.rate-l10.rate:null;
   const vsPVal=vsP&&isMLB?statList[statIdx]?.calc(vsP):null;
   const playerName=player?.name||"";
-  const opportunity=opportunityData(sport,mlbGrp,player,gameLog);
+  const opportunity=opportunityData(sport,mlbGrp,player,gameLog,activeStatLabel);
   const selectedOpportunity=opportunity?.metrics.find(metric=>metric.key===opportunityMetricKey)||opportunity?.metrics[0];
   const currentProp={player:playerName,stat:activeStatLabel,line:lineNum,direction:ou};
   const currentSaved=savedKeys.includes(propKey(currentProp));
@@ -1289,14 +1305,13 @@ function App(){
             {(isMLB||isNHL||isWNBA||isNBA||isNFL||isCFB)&&<RateCard label="AWAY · SEASON" data={awayR} empty="No away games"/>}
             <RateCard label={"H2H"+(h2hAct?` ${h2hAct.toUpperCase()}`:"")} data={h2hR} empty={h2hAct?"No games":"Set below"}/>
           </div>
-          {analysisValues.length>0&&<div className="analyst-summary"><div className="label-sm">RECORDED RESULTS · {chartRange==='season'?'SEASON':chartRange==='last5'?'LAST 5':chartRange==='last20'?'LAST 20':'LAST 10'} · {analysisValues.length} GAMES</div><div className="analyst-grid"><div><span>AVERAGE</span><b>{analysisAvg.toFixed(1)}</b></div><div><span>MEDIAN</span><b>{analysisMedian.toFixed(1)}</b></div><div><span>MIN / MAX</span><b>{analysisMin} / {analysisMax}</b></div><div><span>STD DEV</span><b>{analysisStd.toFixed(1)}</b></div><div><span>HIT RATE</span><b>{analysisHits==null?'—':`${Math.round(analysisHits/analysisValues.length*100)}%`}</b></div><div><span>AVG MINUS LINE</span><b>{analysisEdge==null?'—':`${analysisEdge>=0?'+':''}${analysisEdge.toFixed(1)}`}</b></div></div><small>Calculated from the selected game-log sample and line. This is a historical difference, not expected value.</small></div>}
           {distribution&&<div className="actual-distribution" aria-label="Recorded results relative to the selected line">{distribution.map(row=><div key={row.label}><small>{row.label}</small><b>{row.count} / {analysisValues.length}</b><meter min="0" max={analysisValues.length} value={row.count} aria-label={row.label}/></div>)}</div>}
         </div></>)}
 
-        {(isNBA||isWNBA||isNFL||isMLB||isNHL)&&player&&<div className="card matchup-card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}><div><div className="label-sm" style={{marginBottom:3}}>MATCHUP · {(wnbaNextOpp?.opp||'UPCOMING OPPONENT').toUpperCase()} DEFENSE</div></div><span style={{fontSize:9,color:"var(--text-muted)",whiteSpace:"nowrap"}}>{matchup?.defense?.dataQuality?.season?`${matchup.defense.dataQuality.season} SEASON`:"UPCOMING"}</span></div>{matchupLoad?<div style={{fontSize:11,color:"var(--text-muted)",padding:"14px 0"}}>Loading matchup data…</div>:matchup?.defense?<><div className="matchup-position">{matchup.defense.position} <span>POSITION DEFENSE</span></div>{shownMatchupGrade&&<><div className={`matchup-grade ${shownMatchupGrade.label.toLowerCase()}`}><div><small>MATCHUP SCORE · {activeStatLabel.toUpperCase()}</small><strong>{shownMatchupGrade.label}</strong></div><b>{shownMatchupGrade.grade}/100</b></div><div className="matchup-grade-note">{shownMatchupGrade.count===1?`Defensive rank #${shownMatchupGrade.ranks[0]} of ${shownMatchupGrade.leagueSize} (${shownMatchupGrade.basis}). ${shownMatchupGrade.ranks[0]} minus 1, divided by ${shownMatchupGrade.leagueSize-1}, multiplied by 100 and rounded.`:`Average of ${shownMatchupGrade.count} rank-based scores (${shownMatchupGrade.basis}).`} Higher means a softer matchup; this is not a hit probability.</div></>}{isNFL&&<div className="nfl-matchup-context"><strong>{activeStatLabel.toUpperCase()} LENS</strong><small>{matchup.defense.dataQuality?.sample||"—"} games · {matchup.defense.exposure?.plays||"—"} plays{matchup.defense.exposure?.dropbacks!=null?` · ${matchup.defense.exposure.dropbacks} dropbacks`:""}{matchup.defense.exposure?.carries!=null?` · ${matchup.defense.exposure.carries} carries`:""}{matchup.defense.exposure?.targets!=null?` · ${matchup.defense.exposure.targets} named targets`:""}</small></div>}<div className="matchup-rank-grid">{Object.entries(matchup.defense.stats).sort(([a],[b])=>isNFL?(Number(nflLens?.keys?.includes(b))-Number(nflLens?.keys?.includes(a))):0).map(([label,v])=><div className={`matchup-rank ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`} key={label}><span>{/^(POINTS|REBOUNDS|ASSISTS|PRA|3PM|EPA\/PLAY|SUCCESS %|EXPLOSIVE %)$/.test(label)?`${label} ALLOWED`:label}</span><b>{v.value}</b><small>{v.rank!=null?`#${v.rank} defense`:"team metric"}</small>{isNFL&&v.leagueAverage!=null&&<small>League avg {v.leagueAverage}</small>}{isNFL&&label==='SUCCESS %'&&<small>Offensive plays with EPA above 0</small>}</div>)}</div>{isNFL&&matchup.defense.boxScore&&<div className="nfl-boxscore"><div className="nfl-boxscore-head"><strong>POSITION BOX SCORES ALLOWED</strong><small>{matchup.defense.boxScore.sample} games · all {matchup.defense.position}s combined per game</small></div><div className="matchup-rank-grid">{Object.entries(matchup.defense.boxScore.stats).sort(([a],[b])=>Number(nflLens?.boxKeys?.includes(b))-Number(nflLens?.boxKeys?.includes(a))).map(([label,v])=><div key={label} className={`matchup-rank ${nflLens?.boxKeys?.includes(label)?'nfl-focused':''} ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`}><span>{label}</span><b>{v.value}</b><small>#{v.rank} defense</small><small>League avg {v.leagueAverage}</small></div>)}</div></div>}</>:matchup?<div className="matchup-metrics"><div><span>ALLOWED</span><b>{matchup.allowedPoints==null?'—':matchup.allowedPoints}</b><small>per game</small></div><div><span>GAME TEMPO</span><b>{matchup.gameTempo==null?'—':matchup.gameTempo}</b><small>combined</small></div><div><span>SAMPLE</span><b>{matchup.sample||'—'}</b><small>games</small></div></div>:<div style={{fontSize:11,color:"var(--text-muted)",padding:"8px 0"}}>{wnbaNextOpp?.opp?'Current-season matchup data is unavailable.':'No upcoming opponent is available yet.'}</div>}</div>}
+        {gameLog.length>0&&!loading&&(isNBA||isWNBA||isNFL||isMLB||isNHL)&&player&&<div className="card matchup-card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}><div><div className="label-sm" style={{marginBottom:3}}>MATCHUP · {(wnbaNextOpp?.opp||'UPCOMING OPPONENT').toUpperCase()} DEFENSE</div></div><span style={{fontSize:9,color:"var(--text-muted)",whiteSpace:"nowrap"}}>{matchup?.defense?.dataQuality?.season?`${matchup.defense.dataQuality.season} SEASON`:"UPCOMING"}</span></div>{matchupLoad?<div style={{fontSize:11,color:"var(--text-muted)",padding:"14px 0"}}>Loading matchup data…</div>:matchup?.defense?<><div className="matchup-position">{matchup.defense.position} <span>POSITION DEFENSE</span></div>{shownMatchupGrade&&<><div className={`matchup-grade ${shownMatchupGrade.label.toLowerCase()}`}><div><small>MATCHUP SCORE · {activeStatLabel.toUpperCase()}</small><strong>{shownMatchupGrade.label}</strong></div><b>{shownMatchupGrade.grade}/100</b></div><div className="matchup-grade-note">{shownMatchupGrade.count===1?`Defensive rank #${shownMatchupGrade.ranks[0]} of ${shownMatchupGrade.leagueSize} (${shownMatchupGrade.basis}). ${shownMatchupGrade.ranks[0]} minus 1, divided by ${shownMatchupGrade.leagueSize-1}, multiplied by 100 and rounded.`:`Average of ${shownMatchupGrade.count} rank-based scores (${shownMatchupGrade.basis}).`} Higher means a softer matchup; this is not a hit probability.</div></>}{isNFL&&<div className="nfl-matchup-context"><strong>{activeStatLabel.toUpperCase()} LENS</strong><small>{matchup.defense.dataQuality?.sample||"—"} games · {matchup.defense.exposure?.plays||"—"} plays{matchup.defense.exposure?.dropbacks!=null?` · ${matchup.defense.exposure.dropbacks} dropbacks`:""}{matchup.defense.exposure?.carries!=null?` · ${matchup.defense.exposure.carries} carries`:""}{matchup.defense.exposure?.targets!=null?` · ${matchup.defense.exposure.targets} named targets`:""}</small></div>}<div className="matchup-rank-grid">{Object.entries(matchup.defense.stats).sort(([a],[b])=>isNFL?(Number(nflLens?.keys?.includes(b))-Number(nflLens?.keys?.includes(a))):0).map(([label,v])=><div className={`matchup-rank ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`} key={label}><span>{/^(POINTS|REBOUNDS|ASSISTS|PRA|3PM|EPA\/PLAY|SUCCESS %|EXPLOSIVE %)$/.test(label)?`${label} ALLOWED`:label}</span><b>{v.value}</b><small>{v.rank!=null?`#${v.rank} defense`:"team metric"}</small>{isNFL&&v.leagueAverage!=null&&<small>League avg {v.leagueAverage}</small>}{isNFL&&label==='SUCCESS %'&&<small>Offensive plays with EPA above 0</small>}</div>)}</div>{isNFL&&matchup.defense.boxScore&&<div className="nfl-boxscore"><div className="nfl-boxscore-head"><strong>POSITION BOX SCORES ALLOWED</strong><small>{matchup.defense.boxScore.sample} games · all {matchup.defense.position}s combined per game</small></div><div className="matchup-rank-grid">{Object.entries(matchup.defense.boxScore.stats).sort(([a],[b])=>Number(nflLens?.boxKeys?.includes(b))-Number(nflLens?.boxKeys?.includes(a))).map(([label,v])=><div key={label} className={`matchup-rank ${nflLens?.boxKeys?.includes(label)?'nfl-focused':''} ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`}><span>{label}</span><b>{v.value}</b><small>#{v.rank} defense</small><small>League avg {v.leagueAverage}</small></div>)}</div></div>}</>:matchup?<div className="matchup-metrics"><div><span>ALLOWED</span><b>{matchup.allowedPoints==null?'—':matchup.allowedPoints}</b><small>per game</small></div><div><span>GAME TEMPO</span><b>{matchup.gameTempo==null?'—':matchup.gameTempo}</b><small>combined</small></div><div><span>SAMPLE</span><b>{matchup.sample||'—'}</b><small>games</small></div></div>:<div style={{fontSize:11,color:"var(--text-muted)",padding:"8px 0"}}>{wnbaNextOpp?.opp?'Current-season matchup data is unavailable.':'No upcoming opponent is available yet.'}</div>}</div>}
 
-        {opportunity&&<div className="card opportunity-card">
-          <div className="opportunity-head"><div className="sec-title">RECORDED OPPORTUNITY</div><span className="opportunity-season">{opportunity.seasonLabel} · through {opportunity.latestDate}</span></div>
+        {gameLog.length>0&&!loading&&opportunity&&<div className="card opportunity-card">
+          <div className="opportunity-head"><div className="sec-title">RECORDED OPPORTUNITY · {activeStatLabel.toUpperCase()}</div><span className="opportunity-season">{opportunity.seasonLabel} · through {opportunity.latestDate}</span></div>
           <div className="opportunity-scroll"><table className="opportunity-table"><thead><tr><th>PER GAME</th><th>L5</th><th>L10</th><th>L20</th><th>SEASON</th></tr></thead><tbody>{opportunity.metrics.map(metric=><tr key={metric.key}><td title={metric.label}>{metric.key}</td><td>{metric.l5?.toFixed(1)??'—'}</td><td>{metric.l10?.toFixed(1)??'—'}</td><td>{metric.l20?.toFixed(1)??'—'}</td><td>{metric.season?.toFixed(1)??'—'}</td></tr>)}</tbody></table></div>
           <div className="opportunity-recent"><span className="label-sm" style={{margin:0}}>GAME VALUES</span><select className="tool-input" aria-label="Choose opportunity metric" value={selectedOpportunity?.key||''} onChange={e=>setOpportunityMetricKey(e.target.value)}>{opportunity.metrics.map(metric=><option key={metric.key} value={metric.key}>{metric.label}</option>)}</select></div>
           {selectedOpportunity&&<div className="opportunity-facts">Season {selectedOpportunity.sample} games · median {selectedOpportunity.median.toFixed(1)} · min {selectedOpportunity.min.toFixed(1)} · max {selectedOpportunity.max.toFixed(1)}</div>}
