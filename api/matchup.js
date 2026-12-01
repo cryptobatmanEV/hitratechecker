@@ -148,23 +148,8 @@ function nhlScore(game, teamId) {
   return { own: ownScore, against: oppScore, total: ownScore + oppScore };
 }
 
-function matchupSummary(stats) {
-  const ranks = Object.values(stats || {}).filter(v => v?.rank != null).map(v => Number(v.rank)).filter(Number.isFinite);
-  if (!ranks.length) return { grade: null, label: 'UNAVAILABLE', confidence: 'LOW', explanation: 'There is not enough ranked defensive data to grade this matchup.' };
-  const score = ranks.reduce((sum, rank) => sum + ((Math.max(1, Math.min(30, rank)) - 1) / 29) * 100, 0) / ranks.length;
-  const grade = Math.round(score);
-  const label = grade >= 66 ? 'FAVORABLE' : grade <= 33 ? 'DIFFICULT' : 'NEUTRAL';
-  const confidence = ranks.length >= 4 ? 'HIGH' : ranks.length >= 2 ? 'MEDIUM' : 'LOW';
-  const explanation = label === 'FAVORABLE'
-    ? 'The opponent ranks below average in the displayed defensive categories, creating an above-average matchup.'
-    : label === 'DIFFICULT'
-      ? 'The opponent ranks above average in the displayed defensive categories, creating a below-average matchup.'
-      : 'The opponent is near league average across the displayed defensive categories.';
-  return { grade, label, confidence, explanation };
-}
-
 function defensePayload(position, team, stats, source, note, sample = null, season = null) {
-  return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'CURRENT_SEASON', sample, season, updatedAt: new Date().toISOString(), source }, note };
+  return { position, team, stats, source, dataQuality: { status: 'CURRENT_SEASON', sample, season, updatedAt: new Date().toISOString(), source }, note };
 }
 
 async function publicMlbPitching(teamId, year) {

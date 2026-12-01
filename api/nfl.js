@@ -53,6 +53,7 @@ function extractStats(categories = []) {
     fgm:      m.fieldGoalsMade        ?? 0,
     fga:      m.fieldGoalAttempts     ?? 0,
     xpm:      m.extraPointsMade       ?? 0,
+    xpa:      m.extraPointAttempts    ?? 0,
     // Misc
     fum:      m.fumbles               ?? 0,
     sacksGiven: m.sacksTaken          ?? 0,

@@ -2,7 +2,8 @@ export const config = { maxDuration: 30 };
 
 const STATS_BASE = 'https://api.nhle.com/stats/rest/en';
 const WEB_BASE   = 'https://api-web.nhle.com/v1';
-const seasonYear = new Date().getUTCFullYear();
+const now = new Date();
+const seasonYear = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
 const SEASON     = Number(`${seasonYear}${seasonYear + 1}`);
 const HEADERS    = { 'User-Agent': 'curl/8.7.1', Accept: 'application/json' };
 
@@ -28,6 +29,8 @@ function mapGame(g, blkMap = new Map()) {
       saves:        (g.shotsAgainst || 0) - (g.goalsAgainst || 0),
       goalsAgainst: g.goalsAgainst || 0,
       toi:          g.toi          || '0:00',
+      shifts:       g.shifts       ?? 0,
+      shotsAgainst: g.shotsAgainst ?? null,
     },
     _date:   g.gameDate       || '',
     _opp:    g.opponentAbbrev || (g.opponentCommonName?.default || ''),

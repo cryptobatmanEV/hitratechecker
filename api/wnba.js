@@ -43,6 +43,8 @@ function extractStats(categories = []) {
     tov:  m.turnovers                ?? 0,
     min:  m.minutes                  ?? 0,
     fgm:  m.fieldGoalsMade           ?? 0,
+    fga:  m.fieldGoalsAttempted      ?? 0,
+    fg3a: m.threePointFieldGoalsAttempted ?? 0,
     ftm:  m.freeThrowsMade           ?? 0,
     fta:  m.freeThrowsAttempted      ?? 0,
   };
