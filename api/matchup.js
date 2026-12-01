@@ -162,7 +162,12 @@ export default async function handler(req, res) {
       const group = ['QB','RB','WR','TE'].includes(String(req.query.position || '').toUpperCase()) ? String(req.query.position).toUpperCase() : 'WR';
       const row = NFL_DVP.find(x => x.pos_team === abbr && x.position_group === group);
       if (row) {
-        const stats = { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), rank: Math.round(100 - row.epa_per_play_allowed_pct), tier: row.epa_per_play_allowed_pct >= 66 ? 'BEST' : row.epa_per_play_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.success_rate_allowed_pct), tier: row.success_rate_allowed_pct >= 66 ? 'BEST' : row.success_rate_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.explosive_rate_allowed_pct), tier: row.explosive_rate_allowed_pct >= 66 ? 'BEST' : row.explosive_rate_allowed_pct <= 33 ? 'WORST' : 'MID' } };
+        const positionRows = NFL_DVP.filter(x => x.position_group === group);
+        const rankOf = (field, value) => { const ordered = positionRows.map(x => Number(x[field])).filter(Number.isFinite).sort((a, b) => a - b); const rank = ordered.findIndex(x => x === Number(value)) + 1; const total = ordered.length || 32; return { rank: rank || null, tier: rank >= total - 9 ? 'WORST' : rank > 0 && rank <= 10 ? 'BEST' : 'MID' }; };
+        const epa = rankOf('epa_per_play_allowed', row.epa_per_play_allowed);
+        const success = rankOf('success_rate_allowed', row.success_rate_allowed);
+        const explosive = rankOf('explosive_rate_allowed', row.explosive_rate_allowed);
+        const stats = { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), ...epa }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, ...success }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, ...explosive } };
         const source = 'nflverse · 2026 defense vs position';
         return res.json({ opponentId, source, defense: defensePayload(group, abbr, stats, source, 'NFL defense-vs-position rates are based on the current public nflverse release.') });
       }
