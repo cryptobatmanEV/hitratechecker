@@ -195,6 +195,11 @@ export default async function handler(req, res) {
     const sample = games.length ? games : allGames.slice(-10);
     const allowed = sample.length ? sample.reduce((n, g) => n + g.against, 0) / sample.length : null;
     const tempo = sample.length ? sample.reduce((n, g) => n + g.total, 0) / sample.length : null;
+    if (league === 'wnba' && sample.length) {
+      const stats = { 'POINTS AGAINST/G': { value: Number(allowed.toFixed(1)), rank: null, tier: 'MID' }, 'GAME TOTAL/G': { value: Number(tempo.toFixed(1)), rank: null, tier: 'MID' } };
+      const source = 'ESPN WNBA schedule context';
+      return res.json({ opponentId: String(opponentId), allowedPoints: Number(allowed.toFixed(1)), gameTempo: Number(tempo.toFixed(1)), sample: sample.length, source, defense: defensePayload('TEAM', String(opponentId), stats, source, 'Live team-level WNBA defense and game-environment context. Position-specific ranks are not published by the current provider.', sample.length), note: 'WNBA team context is shown while a position-defense source is unavailable.' });
+    }
     return res.json({
       opponentId: String(opponentId),
       allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)),
