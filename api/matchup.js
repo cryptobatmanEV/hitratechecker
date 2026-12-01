@@ -26,27 +26,35 @@ async function publicNbaDvp(teamId, position) {
     for (const sport of teams.sports || []) for (const league of sport.leagues || []) for (const entry of league.teams || []) if (String(entry.team?.id) === String(teamId)) abbr = entry.team?.abbreviation || '';
     const pos = String(position || 'G').toUpperCase();
     const bucket = ['PG','SG','SF','PF','C'].includes(pos) ? pos : pos === 'F' ? 'SF' : 'PG';
-    const specs = [['PTS','POINTS'],['REB','REBOUNDS'],['AST','ASSISTS'],['PRA','PRA']];
-    const stats = {};
-    for (const [key, label] of specs) { const row = dvp[key]?.[bucket]?.[abbr]; if (row) stats[label] = { value: row.value, rank: row.rank, tier: row.tier }; }
+    const fallbackStats = {};
+    for (const [key, label] of [['PTS','POINTS'],['REB','REBOUNDS'],['AST','ASSISTS'],['PRA','PRA']]) { const row = dvp[key]?.[bucket]?.[abbr]; if (row) fallbackStats[label] = { value: row.value, rank: row.rank, tier: row.rank <= 10 ? 'BEST' : row.rank >= 21 ? 'WORST' : 'MID' }; }
     try {
-      // StatsBench publishes the current NBA DVP tables, including 3-pointers allowed by position.
       const team = (teams.sports || []).flatMap(s => (s.leagues || []).flatMap(l => l.teams || [])).map(x => x.team).find(t => String(t?.id) === String(teamId));
-      const html = (await fetch('https://blog.statsbench.com/nba/defense-vs-position/').then(r => r.text())).replace(/\s+/g, ' ');
+      const rawHtml = await fetch('https://blog.statsbench.com/nba/defense-vs-position/').then(r => r.text());
+      const modified = rawHtml.match(/modified_time" content="([^"]+)/i)?.[1] || rawHtml.match(/dateModified":"([^"]+)/i)?.[1] || null;
+      const html = rawHtml.replace(/\s+/g, ' ');
       const table = html.match(new RegExp(`<table id="okdvp-${bucket.toLowerCase()}"[\\s\\S]*?<\\/table>`, 'i'))?.[0] || '';
       const rows = table.split('<tr>');
       const displayName = String(team?.displayName || '').toLowerCase();
       const row = rows.find(r => r.toLowerCase().includes(`alt="${displayName}"`)) || '';
       const cells = [...row.matchAll(/<td[^>]*data-v="([^"]+)"[^>]*>[\s\S]*?<small>([^<]+)<\/small>/gi)];
-      const threes = cells[3];
-      if (threes) {
-        const value = Number(threes[1]);
-        const rank = parseInt(threes[2].replace(/\D/g, ''), 10);
-        if (Number.isFinite(value)) stats['3PM'] = { value, rank: Number.isFinite(rank) ? rank : null, tier: rank <= 10 ? 'WORST' : rank >= 21 ? 'BEST' : 'MID' };
+      const currentStats = {};
+      for (const [index, label] of [[0,'POINTS'],[1,'REBOUNDS'],[2,'ASSISTS'],[3,'3PM']]) {
+        const cell = cells[index];
+        if (!cell) continue;
+        const value = Number(cell[1]);
+        const rank = parseInt(cell[2].replace(/\D/g, ''), 10);
+        if (Number.isFinite(value)) currentStats[label] = { value, rank: Number.isFinite(rank) ? rank : null, tier: rank <= 10 ? 'BEST' : rank >= 21 ? 'WORST' : 'MID' };
+      }
+      const components = ['POINTS','REBOUNDS','ASSISTS'].map(label => currentStats[label]).filter(Boolean);
+      if (components.length) currentStats.PRA = { value: Number(components.reduce((sum, item) => sum + Number(item.value), 0).toFixed(1)), rank: Math.round(components.reduce((sum, item) => sum + Number(item.rank || 0), 0) / components.length), tier: 'MID' };
+      if (Object.keys(currentStats).length >= 4) {
+        const source = `StatsBench NBA DVP · ${modified || 'current'}`;
+        return defensePayload(bucket, abbr, currentStats, source, 'Current position-defense tables for points, rebounds, assists, PRA, and 3-pointers allowed.', null);
       }
     } catch {}
-    const source = `Public NBA DVP · ${path.split('/')[1]} · 3PM current StatsBench`;
-    return Object.keys(stats).length ? defensePayload(bucket, abbr, stats, source, 'NBA position-defense ranks are combined with the available current 3-point matchup metric.') : null;
+    const source = `Public NBA DVP fallback · ${path.split('/')[1]}`;
+    return Object.keys(fallbackStats).length ? defensePayload(bucket, abbr, fallbackStats, source, 'Fallback NBA position-defense snapshot; current StatsBench data was unavailable.') : null;
   } catch { return null; }
 }
 
