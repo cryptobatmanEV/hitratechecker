@@ -101,8 +101,8 @@ function matchupSummary(stats) {
   return { grade, label, confidence, explanation };
 }
 
-function defensePayload(position, team, stats, source, note) {
-  return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'PARTIAL_LIVE', sample: null, updatedAt: new Date().toISOString(), source } , note };
+function defensePayload(position, team, stats, source, note, sample = null) {
+  return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'PARTIAL_LIVE', sample, updatedAt: new Date().toISOString(), source }, note };
 }
 
 export default async function handler(req, res) {
@@ -123,7 +123,7 @@ export default async function handler(req, res) {
       if (stat) {
         const gp = Number(stat.gamesPlayed) || games.length || 1;
         const stats = { 'ERA': { value: Number(stat.era), rank: null, tier: 'MID' }, 'WHIP': { value: Number(stat.whip), rank: null, tier: 'MID' }, 'K/9': { value: Number(stat.strikeoutsPer9Inn), rank: null, tier: 'MID' }, 'BB/9': { value: Number(stat.walksPer9Inn), rank: null, tier: 'MID' }, 'HR/9': { value: Number(stat.homeRunsPer9), rank: null, tier: 'MID' }, 'RUNS/G': { value: Number((Number(stat.runs || 0) / gp).toFixed(2)), rank: null, tier: 'MID' } };
-        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: `MLB StatsAPI · ${year} team pitching`, defense: defensePayload('TEAM', String(opponentId), stats, `MLB StatsAPI · ${year} team pitching`, 'Team-level pitching context is live; position-specific batter defense ranks are not published by this source.'), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
+        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: `MLB StatsAPI · ${year} team pitching`, defense: defensePayload('TEAM', String(opponentId), stats, `MLB StatsAPI · ${year} team pitching`, 'Team-level pitching context is live; position-specific batter defense ranks are not published by this source.', gp), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
       }
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
     }
@@ -152,12 +152,17 @@ export default async function handler(req, res) {
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
       const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
       const clubId = (data.games || []).map(g => String(g.homeTeam?.abbrev || '') === String(opponentId) ? g.homeTeam?.id : g.awayTeam?.id).find(Boolean);
-      const summary = clubId ? await espnGet(`https://api.nhle.com/stats/rest/en/team/summary?isAggregate=false&isGame=false&start=0&limit=50&cayenneExp=seasonId=${season}%20and%20teamId=${encodeURIComponent(clubId)}`).catch(() => null) : null;
-      const stat = summary?.data?.[0];
+      const summary = clubId ? await espnGet(`https://api.nhle.com/stats/rest/en/team/summary?isAggregate=false&isGame=false&start=0&limit=50&cayenneExp=seasonId=${season}`).catch(() => null) : null;
+      const rows = summary?.data || [];
+      const stat = rows.find(x => String(x.teamId) === String(clubId));
       if (stat) {
-        const stats = { 'GOALS AGAINST/G': { value: Number(stat.goalsAgainstPerGame), rank: null, tier: 'MID' }, 'SHOTS AGAINST/G': { value: Number(stat.shotsAgainstPerGame), rank: null, tier: 'MID' }, 'PENALTY KILL %': { value: `${(Number(stat.penaltyKillPct || 0) * 100).toFixed(1)}%`, rank: null, tier: 'MID' }, 'GOALS FOR/G': { value: Number(stat.goalsForPerGame), rank: null, tier: 'MID' }, 'SHOTS FOR/G': { value: Number(stat.shotsForPerGame), rank: null, tier: 'MID' } };
+        const rankOf = (key, value, lowerIsBetter) => { const ordered = rows.map(x => Number(x[key])).filter(Number.isFinite).sort((a, b) => lowerIsBetter ? a - b : b - a); const rank = ordered.findIndex(x => x === Number(value)) + 1; const total = ordered.length || 32; return { rank: rank || null, tier: rank >= total - 9 ? 'WORST' : rank > 0 && rank <= 10 ? 'BEST' : 'MID' }; };
+        const ga = rankOf('goalsAgainstPerGame', stat.goalsAgainstPerGame, true);
+        const sa = rankOf('shotsAgainstPerGame', stat.shotsAgainstPerGame, true);
+        const pk = rankOf('penaltyKillPct', stat.penaltyKillPct, false);
+        const stats = { 'GOALS AGAINST/G': { value: Number(stat.goalsAgainstPerGame), ...ga }, 'SHOTS AGAINST/G': { value: Number(stat.shotsAgainstPerGame), ...sa }, 'PENALTY KILL %': { value: `${(Number(stat.penaltyKillPct || 0) * 100).toFixed(1)}%`, ...pk }, 'GOALS FOR/G': { value: Number(stat.goalsForPerGame), rank: null, tier: 'MID' }, 'SHOTS FOR/G': { value: Number(stat.shotsForPerGame), rank: null, tier: 'MID' } };
         const source = `NHL Stats API · ${season} team summary`;
-        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source, defense: defensePayload('TEAM', opponentId, stats, source, 'Live team defense and special-teams context. Player-position defensive ranks are not published by this source.'), note: 'Team defense metrics are shown with the schedule-based scoring environment.' });
+        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source, defense: defensePayload('TEAM', opponentId, stats, source, 'Live team defense and special-teams context. Player-position defensive ranks are not published by this source.', Number(stat.gamesPlayed) || games.length), note: 'Team defense metrics are shown with the schedule-based scoring environment.' });
       }
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'NHL season schedule', note: 'Goals allowed and game tempo are calculated from completed NHL games.' });
     }
