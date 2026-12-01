@@ -1,5 +1,8 @@
 export const config = { maxDuration: 20 };
 import { seasonFor as appSeasonFor } from './_seasons.js';
+import fs from 'node:fs';
+
+const NFL_DVP = JSON.parse(fs.readFileSync(new URL('./nfl-dvp-2026.json', import.meta.url), 'utf8'));
 
 const UA = 'curl/8.7.1';
 
@@ -83,6 +86,14 @@ export default async function handler(req, res) {
     if (league === 'nba') {
       const defense = await publicNbaDvp(teamId, req.query.position);
       if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: 'Position-specific rates and league ranks are calculated from public NBA game data.' });
+    }
+    if (league === 'nfl') {
+      const teams = await espnGet('https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams');
+      let abbr = '';
+      for (const sport of teams.sports || []) for (const leagueData of sport.leagues || []) for (const entry of leagueData.teams || []) if (String(entry.team?.id) === String(opponentId)) abbr = entry.team?.abbreviation || '';
+      const group = ['QB','RB','WR','TE'].includes(String(req.query.position || '').toUpperCase()) ? String(req.query.position).toUpperCase() : 'WR';
+      const row = NFL_DVP.find(x => x.pos_team === abbr && x.position_group === group);
+      if (row) return res.json({ opponentId, source: 'nflverse · 2026 defense vs position', defense: { position: group, team: abbr, stats: { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), rank: Math.round(100 - row.epa_per_play_allowed_pct), tier: row.epa_per_play_allowed_pct >= 66 ? 'BEST' : row.epa_per_play_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.success_rate_allowed_pct), tier: row.success_rate_allowed_pct >= 66 ? 'BEST' : row.success_rate_allowed_pct <= 33 ? 'WORST' : 'MID' }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, rank: Math.round(100 - row.explosive_rate_allowed_pct), tier: row.explosive_rate_allowed_pct >= 66 ? 'BEST' : row.explosive_rate_allowed_pct <= 33 ? 'WORST' : 'MID' } } }, note: 'NFL defense-vs-position metrics from the current public nflverse release.' });
     }
     if (league === 'nhl') {
       const year = new Date().getUTCFullYear();

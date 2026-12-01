@@ -165,6 +165,7 @@ export default async function handler(req, res) {
           name:   p.displayName,
           sub:    p.teamRelationships?.[0]?.displayName || 'NFL',
           teamId: p.teamRelationships?.[0]?.core?.id || null,
+          position: p.position?.abbreviation || p.position?.name || '',
         }));
       return res.json(results);
     }
