@@ -59,6 +59,7 @@
     .rate-blue{border-color:rgba(80,140,255,0.4)!important;}
     .game-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:11px;}
     .game-row:last-child{border-bottom:none;}
+    .game-log-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.game-log-head .sec-title{margin:0}.game-log-count{color:var(--text-muted);font:10px 'IBM Plex Mono',monospace}.game-log-tools{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;align-items:end}.game-log-tools label,.game-log-range label{display:grid;gap:5px;color:var(--text-muted);font:10px 'IBM Plex Mono',monospace}.game-log-tools .tool-input,.game-log-range .tool-input{min-height:40px;padding:8px 10px;font-size:12px}.game-log-tools select{color-scheme:dark}.game-log-apply{min-height:40px;padding:8px 16px;white-space:nowrap}.game-log-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.game-log-results{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);color:var(--text-muted);font-size:11px}.game-log-results button{background:transparent;border:0;color:var(--text-secondary);font-size:11px;cursor:pointer}.game-log-empty{padding:14px 0;color:var(--text-muted);font-size:11px}@media(max-width:600px){.game-log-tools{grid-template-columns:1fr 1fr}.game-log-tools label:first-child{grid-column:1/-1}.game-log-apply{width:100%}.game-log-range{grid-template-columns:1fr 1fr}}
     .hit-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
     .dot-hit{background:#00dc6e;}
     .dot-miss{background:#ff4d4d;}
@@ -528,6 +529,12 @@ function App(){
   const [gameLog,setGameLog]=useState([]);
   const [carLog,setCarLog]  =useState([]);
   const [logPage,setLogPage]=useState(0);
+  const [logSearchDraft,setLogSearchDraft]=useState('');
+  const [logDateDraft,setLogDateDraft]=useState('all');
+  const [logFromDraft,setLogFromDraft]=useState('');
+  const [logToDraft,setLogToDraft]=useState('');
+  const [logFilters,setLogFilters]=useState({search:'',date:'all',from:'',to:''});
+  const [logExpanded,setLogExpanded]=useState(false);
   const [mode,setMode]=useState('check');
   const [trendSport,setTrendSport]=useState('nba');
   const [trendData,setTrendData]=useState(null);
@@ -593,7 +600,8 @@ function App(){
     setGlobalQ(`${playerResult.name} ${source.match.label}`);setGlobalPending({player:playerResult,sport:source.sport,stat:source.match.label});setSport(source.sport);setChartRange('last10');setChartMode('last10');selectNav('check');setGlobalSearchBusy(false);
   };
 
-  const clearAll=()=>{setPlayer(null);setGameLog([]);setCarLog([]);setError("");setDebug("");setCarSt(null);setVsP(null);setVsT(null);setHands(null);setDayNt(null);setPitcher(null);setPitchQ("");setPInfo(null);setStatIdx(0);setStatQuery(statList[0]?.label||"");setH2hIn("");setH2hAct("");setChartMode("last10");setChartRange("last10");setQuickSearchPending(false);setQuickOpen(false);setOppTmId(null);setOppTm("");setLogPage(0);setWnbaNextOpp(null);setMatchup(null);setMatchupLoad(false);};
+  const resetLogView=()=>{setLogPage(0);setLogSearchDraft('');setLogDateDraft('all');setLogFromDraft('');setLogToDraft('');setLogFilters({search:'',date:'all',from:'',to:''});setLogExpanded(false);};
+  const clearAll=()=>{setPlayer(null);setGameLog([]);setCarLog([]);setError("");setDebug("");setCarSt(null);setVsP(null);setVsT(null);setHands(null);setDayNt(null);setPitcher(null);setPitchQ("");setPInfo(null);setStatIdx(0);setStatQuery(statList[0]?.label||"");setH2hIn("");setH2hAct("");setChartMode("last10");setChartRange("last10");setQuickSearchPending(false);setQuickOpen(false);setOppTmId(null);setOppTm("");resetLogView();setWnbaNextOpp(null);setMatchup(null);setMatchupLoad(false);};
   useEffect(()=>{clearAll();setMapScope("total");setTennisBo(0);},[sport,mlbGrp,esGame]);
   useEffect(()=>{if(isMLB){setGLoad(true);getTodayGames().then(g=>setToday(g)).catch(()=>{}).finally(()=>setGLoad(false));}},[sport]);
   useEffect(()=>{const h=e=>{if(pWrap.current&&!pWrap.current.contains(e.target))setShowPD(false);};document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h);},[]); 
@@ -644,7 +652,7 @@ function App(){
   useEffect(()=>{const onKey=e=>{if(e.key==='Escape')setSelectedTrend(null);};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey);},[]);
 
   const onSelectPlayer=async p=>{
-    setPlayer(p);setGameLog([]);setCarLog([]);setError("");setVsP(null);setVsT(null);setHands(null);setDayNt(null);setCarSt(null);setPitcher(null);setPitchQ("");setPInfo(null);setOppTmId(null);setOppTm("");setWnbaNextOpp(null);setMatchup(null);setChartMode("last10");setChartRange("last10");if(!quickSearchPending)setQuickOpen(false);
+    setPlayer(p);setGameLog([]);setCarLog([]);setError("");setVsP(null);setVsT(null);setHands(null);setDayNt(null);setCarSt(null);setPitcher(null);setPitchQ("");setPInfo(null);setOppTmId(null);setOppTm("");setWnbaNextOpp(null);setMatchup(null);setChartMode("last10");setChartRange("last10");resetLogView();if(!quickSearchPending)setQuickOpen(false);
     if(isMLB&&todayGames.length>0){
       try{
         const info=await getPlayerInfo(p.id);const tid=info.teamId;
@@ -843,6 +851,17 @@ function App(){
   const careerAllG=(isNFL||isCFB||isNHL||isWNBA||isNBA||isMLB)?mergeGameLogs(gameLog,carLog):carLog;
   const _rawLogGames=(isNFL||isCFB||isNHL||isWNBA||isNBA)?careerAllG:gameLog;
   const logGames=isTennis&&tennisBo?_rawLogGames.filter(g=>g.bestOf===tennisBo):_rawLogGames;
+  const logDateCutoff=(days)=>{const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()-(days-1));return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
+  const filteredLogGames=logGames.filter(g=>{
+    const date=String(g._date||'').slice(0,10);
+    const search=logFilters.search.toLowerCase();
+    if(search&&!`${date} ${g._opp||''} ${g.champion||''} ${g.result||''}`.toLowerCase().includes(search))return false;
+    if(logFilters.date==='30'&&(!date||date<logDateCutoff(30)))return false;
+    if(logFilters.date==='90'&&(!date||date<logDateCutoff(90)))return false;
+    if(logFilters.date==='custom'&&((logFilters.from&&date<logFilters.from)||(logFilters.to&&date>logFilters.to)||!date))return false;
+    return true;
+  });
+  const applyLogFilters=()=>{setLogFilters({search:logSearchDraft.trim(),date:logDateDraft,from:logFromDraft,to:logToDraft});setLogPage(0);setLogExpanded(true);};
   const h2hG=hasData&&h2hAct?logGames.filter(g=>(g._opp||"").toLowerCase().includes(h2hAct.toLowerCase())):[];
   const chartSource=chartMode==='h2h'&&h2hAct?h2hG:chartRange==='last5'?recentG.slice(0,5):chartRange==='last30'?recentG.slice(0,30):chartRange==='season'?gameLog:recentG.slice(0,10);
   const chartGames=chartSource.slice(0,chartMode==='h2h'?10:chartSource.length).reverse();
@@ -852,9 +871,9 @@ function App(){
   // actual bar plot is 150px tall after its 20px top padding.
   const rawLinePct=Math.max(0,Math.min(100,((Number(lineNum)||0)/chartMax)*100));
   const linePct=((rawLinePct/100)*150+20)/170*100;
-  const LOG_PER_PAGE=30;
-  const logPageCount=Math.ceil(logGames.length/LOG_PER_PAGE);
-  const logSlice=logGames.slice(logPage*LOG_PER_PAGE,(logPage+1)*LOG_PER_PAGE);
+  const LOG_PER_PAGE=12;
+  const logPageCount=Math.ceil(filteredLogGames.length/LOG_PER_PAGE);
+  const logSlice=filteredLogGames.slice(logPage*LOG_PER_PAGE,(logPage+1)*LOG_PER_PAGE);
   const careerR=careerAllG.length>0?hitRate(careerAllG,getCV,lineNum,ou):null;
   const h2hR=h2hG.length?hitRate(h2hG,getVal,lineNum,ou):null;
   const analysisValues=chartGames.map(getVal).map(Number).filter(Number.isFinite);
@@ -1202,7 +1221,15 @@ function App(){
         {(isNBA||isWNBA||isNFL||isMLB||isNHL)&&wnbaNextOpp?.opp&&<div className="card matchup-card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}><div><div className="label-sm" style={{marginBottom:3}}>MATCHUP · {wnbaNextOpp.opp.toUpperCase()} DEFENSE</div><div style={{fontSize:10,color:"var(--text-muted)"}}>Current-season matchup context for {playerName}</div></div><span style={{fontSize:9,color:"var(--text-muted)",whiteSpace:"nowrap"}}>{matchup?.defense?.dataQuality?.season?`${matchup.defense.dataQuality.season} · ${matchup.source}`:(matchup?.source||"UPCOMING")}</span></div>{matchupLoad?<div style={{fontSize:11,color:"var(--text-muted)",padding:"14px 0"}}>Loading matchup data…</div>:matchup?.defense?<><div className="matchup-position">{matchup.defense.position} <span>POSITION DEFENSE</span></div>{shownMatchupSummary&&<div className={`matchup-verdict matchup-verdict-${String(shownMatchupSummary.label||'UNAVAILABLE').toLowerCase()}`}><div><span className="matchup-verdict-label">MATCHUP GRADE</span><strong>{shownMatchupSummary.label}</strong></div>{shownMatchupSummary.grade!=null&&<b>{shownMatchupSummary.grade}/100</b>}<small>{shownMatchupSummary.explanation}</small></div>}{isNFL&&<div className="nfl-matchup-context"><strong>{activeStatLabel.toUpperCase()} LENS</strong><span>{nflLens?.context}</span><small>{matchup.defense.dataQuality?.sample||"—"} games · {matchup.defense.exposure?.plays||"—"} plays{matchup.defense.exposure?.dropbacks!=null?` · ${matchup.defense.exposure.dropbacks} dropbacks`:""}{matchup.defense.exposure?.carries!=null?` · ${matchup.defense.exposure.carries} carries`:""}{matchup.defense.exposure?.targets!=null?` · ${matchup.defense.exposure.targets} named targets`:""} · source snapshot {String(matchup.defense.dataQuality?.updatedAt||"").slice(0,10)}</small></div>}<div className="matchup-rank-grid">{Object.entries(matchup.defense.stats).sort(([a],[b])=>isNFL?(Number(nflLens?.keys?.includes(b))-Number(nflLens?.keys?.includes(a))):0).map(([label,v])=><div className={`matchup-rank ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`} key={label}><span>{/^(POINTS|REBOUNDS|ASSISTS|PRA|3PM|EPA\/PLAY|SUCCESS %|EXPLOSIVE %)$/.test(label)?`${label} ALLOWED`:label}</span><b>{v.value}</b><small>{v.rank!=null?`#${v.rank} defense`:"team metric"}</small>{isNFL&&v.leagueAverage!=null&&<small>League avg {v.leagueAverage}</small>}</div>)}</div>{isNFL&&matchup.defense.boxScore&&<div className="nfl-boxscore"><div className="nfl-boxscore-head"><strong>POSITION BOX SCORES ALLOWED</strong><small>{matchup.defense.boxScore.sample} games · all {matchup.defense.position}s combined per game</small></div><div className="matchup-rank-grid">{Object.entries(matchup.defense.boxScore.stats).sort(([a],[b])=>Number(nflLens?.boxKeys?.includes(b))-Number(nflLens?.boxKeys?.includes(a))).map(([label,v])=><div key={label} className={`matchup-rank ${nflLens?.boxKeys?.includes(label)?'nfl-focused':''} ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`}><span>{label}</span><b>{v.value}</b><small>#{v.rank} defense</small><small>League avg {v.leagueAverage}</small></div>)}</div><small className="nfl-boxscore-source">{matchup.defense.boxScore.source} · updated {String(matchup.defense.boxScore.updatedAt||'').slice(0,10)}</small></div>}<div className="matchup-source">{matchup.note}{isNFL&&matchup.defense.exposure?.unattributedTargetShare!=null&&<span> · {Math.round(matchup.defense.exposure.unattributedTargetShare*100)}% of passes had no named target and are excluded from receiver rates.</span>}</div></>:matchup?<div className="matchup-metrics"><div><span>ALLOWED</span><b>{matchup.allowedPoints==null?'—':matchup.allowedPoints}</b><small>per game</small></div><div><span>GAME TEMPO</span><b>{matchup.gameTempo==null?'—':matchup.gameTempo}</b><small>combined</small></div><div><span>SAMPLE</span><b>{matchup.sample||'—'}</b><small>games</small></div></div>:<div style={{fontSize:11,color:"var(--text-muted)",padding:"8px 0"}}>No current matchup data is available.</div>}</div>}
 
         {isCS2&&(statList[statIdx]?.label==="Headshots"||statList[statIdx]?.label==="HS %")&&<div style={{background:"rgba(255,165,0,0.06)",border:"1px solid rgba(255,165,0,0.2)",borderRadius:4,padding:"10px 14px",fontSize:11,color:"rgba(255,200,100,0.8)",marginBottom:8}}>HS data is sourced from GRID's official broadcast feed. Some events may not be covered. Affected matches show 0. This is a data availability limitation, not a reflection of the player's actual stats.</div>}
-        <div className="card"><div className="sec-title">Game Log</div>
+        <div className="card game-log-card">
+          <div className="game-log-head"><div className="sec-title">GAME LOG</div><span className="game-log-count">{logGames.length} games available</span></div>
+          <div className="game-log-tools">
+            <label>SEARCH GAME LOG<input className="tool-input" type="search" placeholder="Opponent or date" value={logSearchDraft} onChange={e=>setLogSearchDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')applyLogFilters();}}/></label>
+            <label>DATE FILTER<select className="tool-input" value={logDateDraft} onChange={e=>setLogDateDraft(e.target.value)}><option value="all">All dates</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom range</option></select></label>
+            <button className="sport-btn active game-log-apply" onClick={applyLogFilters}>APPLY</button>
+          </div>
+          {logDateDraft==='custom'&&<div className="game-log-range"><label>FROM<input className="tool-input" type="date" value={logFromDraft} max={logToDraft||undefined} onChange={e=>setLogFromDraft(e.target.value)}/></label><label>TO<input className="tool-input" type="date" value={logToDraft} min={logFromDraft||undefined} onChange={e=>setLogToDraft(e.target.value)}/></label></div>}
+          {logExpanded&&<><div className="game-log-results"><span>{filteredLogGames.length} matching {filteredLogGames.length===1?'game':'games'} · {activeStatLabel}</span><button onClick={()=>setLogExpanded(false)}>Hide results ↑</button></div>
           {logSlice.map((game,i)=>{
             const val=getVal(game);const hit=val!=null&&!isNaN(val)&&(ou==="over"?val>lineNum:val<lineNum);const isH2H=h2hAct&&(game._opp||"").toLowerCase().includes(h2hAct.toLowerCase());
             return(<div key={i} className="game-row" style={isH2H?{background:"rgba(0,220,110,0.04)",borderRadius:2,paddingLeft:4}:{}}>
@@ -1214,10 +1241,11 @@ function App(){
           })}
           {logPageCount>1&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",paddingTop:12,fontSize:11}}>
             <button onClick={()=>setLogPage(p=>Math.max(0,p-1))} disabled={logPage===0} style={{background:"rgba(255,255,255,0.08)",border:"none",color:"rgba(255,255,255,0.6)",padding:"4px 10px",borderRadius:4,cursor:"pointer",opacity:logPage===0?0.3:1}}>← Prev</button>
-            <span style={{color:"rgba(255,255,255,0.3)"}}>{logGames.length} games · Page {logPage+1}/{logPageCount}</span>
+            <span style={{color:"rgba(255,255,255,0.3)"}}>{filteredLogGames.length} games · Page {logPage+1}/{logPageCount}</span>
             <button onClick={()=>setLogPage(p=>Math.min(logPageCount-1,p+1))} disabled={logPage===logPageCount-1} style={{background:"rgba(255,255,255,0.08)",border:"none",color:"rgba(255,255,255,0.6)",padding:"4px 10px",borderRadius:4,cursor:"pointer",opacity:logPage===logPageCount-1?0.3:1}}>Next →</button>
           </div>}
-          {logPageCount<=1&&logGames.length>0&&logGames.length<=30&&<div style={{textAlign:"center",paddingTop:10,fontSize:10,color:"rgba(255,255,255,0.3)"}}>Showing {logGames.length} games</div>}
+          {!filteredLogGames.length&&<div className="game-log-empty">No games match this search and date range.</div>}
+          {logPageCount<=1&&filteredLogGames.length>0&&<div style={{textAlign:"center",paddingTop:10,fontSize:10,color:"rgba(255,255,255,0.3)"}}>Showing {filteredLogGames.length} games</div>}</>}
         </div>
 
       </>)}
