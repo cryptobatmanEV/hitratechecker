@@ -626,7 +626,7 @@ function App(){
   };
 
   const resetLogView=()=>{setLogPage(0);setLogSearchDraft('');setLogDateDraft('all');setLogFromDraft('');setLogToDraft('');setLogFilters({search:'',date:'all',from:'',to:''});setLogExpanded(false);};
-  const clearAll=()=>{setPlayer(null);setGameLog([]);setCarLog([]);setOpportunityMetricKey('');setError("");setDebug("");setCarSt(null);setVsP(null);setVsT(null);setHands(null);setDayNt(null);setPitcher(null);setPitchQ("");setPInfo(null);setStatIdx(0);setStatQuery(statList[0]?.label||"");setH2hIn("");setH2hAct("");setChartMode("last10");setChartRange("last10");setQuickSearchPending(false);setQuickOpen(false);setOppTmId(null);setOppTm("");resetLogView();setWnbaNextOpp(null);setMatchup(null);setMatchupLoad(false);};
+  const clearAll=()=>{setPlayer(null);setLine("");setGameLog([]);setCarLog([]);setOpportunityMetricKey('');setError("");setDebug("");setCarSt(null);setVsP(null);setVsT(null);setHands(null);setDayNt(null);setPitcher(null);setPitchQ("");setPInfo(null);setStatIdx(0);setStatQuery(statList[0]?.label||"");setH2hIn("");setH2hAct("");setChartMode("last10");setChartRange("last10");setQuickSearchPending(false);setQuickOpen(false);setOppTmId(null);setOppTm("");resetLogView();setWnbaNextOpp(null);setMatchup(null);setMatchupLoad(false);};
   useEffect(()=>{clearAll();setMapScope("total");setTennisBo(0);},[sport,mlbGrp,esGame]);
   useEffect(()=>{if(isMLB){setGLoad(true);getTodayGames().then(g=>setToday(g)).catch(()=>{}).finally(()=>setGLoad(false));}},[sport]);
   useEffect(()=>{const h=e=>{if(pWrap.current&&!pWrap.current.contains(e.target))setShowPD(false);};document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h);},[]); 
@@ -637,7 +637,7 @@ function App(){
     const controller=new AbortController();setPpLine(null);setPpLineErr('');setPpLineLoad(true);
     fetch(`/api/trending?action=line&sport=${prizePicksSport}&player=${encodeURIComponent(player.name)}&stat=${encodeURIComponent(activeStatLabel)}`,{signal:controller.signal})
       .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`PrizePicks lookup failed (${r.status})`);return d;})
-      .then(d=>setPpLine(d.matches?.[0]||null))
+      .then(d=>{if(controller.signal.aborted)return;const match=d.matches?.[0]||null;setPpLine(match);if(match?.line!=null)setLine(current=>String(current).trim()?current:String(match.line));})
       .catch(e=>{if(e.name!=='AbortError')setPpLineErr(e.message||'PrizePicks line unavailable');})
       .finally(()=>{if(!controller.signal.aborted)setPpLineLoad(false);});
     return()=>controller.abort();
@@ -677,7 +677,7 @@ function App(){
   useEffect(()=>{const onKey=e=>{if(e.key==='Escape')setSelectedTrend(null);};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey);},[]);
 
   const onSelectPlayer=async p=>{
-    setPlayer(p);setGameLog([]);setCarLog([]);setOpportunityMetricKey('');setError("");setVsP(null);setVsT(null);setHands(null);setDayNt(null);setCarSt(null);setPitcher(null);setPitchQ("");setPInfo(null);setOppTmId(null);setOppTm("");setWnbaNextOpp(null);setMatchup(null);setChartMode("last10");setChartRange("last10");resetLogView();if(!quickSearchPending)setQuickOpen(false);
+    setPlayer(p);setLine("");setGameLog([]);setCarLog([]);setOpportunityMetricKey('');setError("");setVsP(null);setVsT(null);setHands(null);setDayNt(null);setCarSt(null);setPitcher(null);setPitchQ("");setPInfo(null);setOppTmId(null);setOppTm("");setWnbaNextOpp(null);setMatchup(null);setChartMode("last10");setChartRange("last10");resetLogView();if(!quickSearchPending)setQuickOpen(false);
     if(isMLB&&todayGames.length>0){
       try{
         const info=await getPlayerInfo(p.id);const tid=info.teamId;
@@ -1179,7 +1179,7 @@ function App(){
       )}
 
       {/* Stat + line */}
-      <div className="card"><div className="label-sm">PROP TYPE</div><select className="stat-select" value={statIdx} onChange={e=>{const idx=parseInt(e.target.value);setStatIdx(idx);setStatQuery(statList[idx]?.label||"");}} aria-label="Choose prop type">{statList.map((s,i)=><option key={i} value={i}>{s.label}</option>)}</select><div style={{fontSize:10,color:"rgba(255,255,255,0.35)",marginTop:6}}>Choose the prop from the dropdown so the correct stat and graph are loaded.</div></div>
+      <div className="card"><div className="label-sm">PROP TYPE</div><select className="stat-select" value={statIdx} onChange={e=>{const idx=parseInt(e.target.value);setStatIdx(idx);setStatQuery(statList[idx]?.label||"");setLine("");}} aria-label="Choose prop type">{statList.map((s,i)=><option key={i} value={i}>{s.label}</option>)}</select><div style={{fontSize:10,color:"rgba(255,255,255,0.35)",marginTop:6}}>Choose the prop from the dropdown so the correct stat and graph are loaded.</div></div>
       
       {isES&&<div className="card"><div className="label-sm">MAP SCOPE</div><select className="stat-select" value={mapScope} onChange={e=>setMapScope(e.target.value)}><option value="total">Full Series (all maps)</option><option value="1+2">Maps 1+2 Combined</option><option value="1">Map 1 Only</option><option value="2">Map 2 Only</option><option value="3">Map 3 Only</option><option value="1+2+3">Maps 1+2+3 Combined</option><option value="4">Map 4 Only</option><option value="5">Map 5 Only</option></select><div style={{fontSize:10,color:"rgba(255,255,255,0.35)",marginTop:6}}>{isLoL?"PrizePicks/Sleeper lines are typically Maps 1+2 Combined or Full Series":isDota?"Dota 2 props are typically per-game (Map 1) or Full Series total":"DFS books typically prop Maps 1+2 Combined or Map 1 for CS2"}<br/><span style={{opacity:0.5}}>— means no data for that map scope (series didn't reach it)</span></div></div>}
       {player&&<div className="pp-line-card"><div><div className="label-sm" style={{marginBottom:4,color:'var(--brand)'}}>PRIZEPICKS LINE</div>{ppLineLoad?<small>Checking current PrizePicks projections...</small>:ppLine?<><strong>{ppLine.line}</strong><small>{ppLine.stat} · {ppLine.direction} · {ppLine.team||'Team unavailable'}</small></>:<small>{ppLineErr||'No current PrizePicks line found for this player and stat.'}</small>}</div>{ppLine&&<button className="sport-btn active" onClick={()=>setLine(String(ppLine.line))}>USE LINE</button>}</div>}
