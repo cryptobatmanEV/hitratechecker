@@ -9,6 +9,25 @@ async function espnGet(url) {
   return r.json();
 }
 
+async function publicNbaDvp(teamId, position) {
+  try {
+    const tree = await fetch('https://api.github.com/repos/jonathanlin1587/NBA-Predictor/git/trees/main?recursive=1', { headers: { 'User-Agent': UA } }).then(r => r.json());
+    const files = (tree.tree || []).map(x => x.path).filter(p => /^outputs\/.*\/dvp_full_.*\.json$/.test(p)).sort();
+    const path = files[files.length - 1];
+    if (!path) return null;
+    const dvp = await fetch(`https://raw.githubusercontent.com/jonathanlin1587/NBA-Predictor/main/${path}`).then(r => r.json());
+    const teams = await espnGet('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams');
+    let abbr = '';
+    for (const sport of teams.sports || []) for (const league of sport.leagues || []) for (const entry of league.teams || []) if (String(entry.team?.id) === String(teamId)) abbr = entry.team?.abbreviation || '';
+    const pos = String(position || 'G').toUpperCase();
+    const bucket = ['PG','SG','SF','PF','C'].includes(pos) ? pos : pos === 'F' ? 'SF' : 'PG';
+    const specs = [['PTS','POINTS'],['REB','REBOUNDS'],['AST','ASSISTS'],['PRA','PRA']];
+    const stats = {};
+    for (const [key, label] of specs) { const row = dvp[key]?.[bucket]?.[abbr]; if (row) stats[label] = { value: row.value, rank: row.rank, tier: row.tier }; }
+    return Object.keys(stats).length ? { position: bucket, team: abbr, stats, source: `Public NBA DVP · ${path.split('/')[1]}` } : null;
+  } catch { return null; }
+}
+
 function seasonFor(league) {
   // The current app season helper resolves this dynamically; ESPN accepts the
   // current season when no explicit season is supplied by the schedule route.
@@ -60,6 +79,10 @@ export default async function handler(req, res) {
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
       const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
+    }
+    if (league === 'nba') {
+      const defense = await publicNbaDvp(teamId, req.query.position);
+      if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: 'Position-specific rates and league ranks are calculated from public NBA game data.' });
     }
     if (league === 'nhl') {
       const year = new Date().getUTCFullYear();

@@ -119,6 +119,7 @@ export default async function handler(req, res) {
           name:   p.displayName,
           sub:    p.teamRelationships?.[0]?.displayName || 'NBA',
           teamId: p.teamRelationships?.[0]?.core?.id || null,
+          position: p.position?.abbreviation || p.position?.name || 'G',
         }));
       return res.json(results);
     }
