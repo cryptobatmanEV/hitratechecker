@@ -117,14 +117,13 @@ function defensePayload(position, team, stats, source, note, sample = null, seas
 async function publicMlbPitching(teamId, year) {
   const key = `${year}`;
   const cached = MLB_PITCHING_CACHE.get(key);
-  if (cached && Date.now() - cached.at < 15 * 60 * 1000) return cached.rows.find(x => String(x.teamId) === String(teamId)) || null;
-  const teams = await espnGet(`https://statsapi.mlb.com/api/v1/teams?sportId=1&season=${year}`);
-  const rows = (await Promise.all((teams.teams || []).map(async team => {
+  const teams = cached && Date.now() - cached.at < 15 * 60 * 1000 ? null : await espnGet(`https://statsapi.mlb.com/api/v1/teams?sportId=1&season=${year}`);
+  const rows = teams === null ? cached.rows : (await Promise.all((teams.teams || []).map(async team => {
     const response = await espnGet(`https://statsapi.mlb.com/api/v1/teams/${encodeURIComponent(team.id)}/stats?stats=season&group=pitching&season=${year}`).catch(() => null);
     const stat = response?.stats?.[0]?.splits?.[0]?.stat;
     return stat ? { teamId: team.id, teamName: team.name, stat } : null;
   }))).filter(Boolean);
-  MLB_PITCHING_CACHE.set(key, { at: Date.now(), rows });
+  if (teams !== null) MLB_PITCHING_CACHE.set(key, { at: Date.now(), rows });
   const rankOf = (field, value, lowerIsBetter) => { const ordered = rows.map(x => Number(x.stat[field])).filter(Number.isFinite).sort((a, b) => lowerIsBetter ? a - b : b - a); const rank = ordered.findIndex(x => x === Number(value)) + 1; const total = ordered.length || 30; return { rank: rank || null, tier: rank >= total - 8 ? 'WORST' : rank > 0 && rank <= 10 ? 'BEST' : 'MID' }; };
   const row = rows.find(x => String(x.teamId) === String(teamId));
   if (!row) return null;
@@ -155,26 +154,41 @@ export default async function handler(req, res) {
       if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: defense.note });
     }
     if (league === 'nfl') {
-      const teams = await espnGet('https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams');
-      let abbr = '';
-      for (const sport of teams.sports || []) for (const leagueData of sport.leagues || []) for (const entry of leagueData.teams || []) if (String(entry.team?.id) === String(opponentId)) abbr = entry.team?.abbreviation || '';
-      if (abbr === 'LAR') abbr = 'LA';
       const group = ['QB','RB','WR','TE'].includes(String(req.query.position || '').toUpperCase()) ? String(req.query.position).toUpperCase() : 'WR';
-      const row = NFL_DVP.find(x => x.pos_team === abbr && x.position_group === group);
+      const row = NFL_DVP.find(x => String(x.team_id) === String(opponentId) && x.position_group === group);
       if (row) {
+        const abbr = row.pos_team;
         const positionRows = NFL_DVP.filter(x => x.position_group === group);
-        const rankOf = (field, value) => { const ordered = positionRows.map(x => Number(x[field])).filter(Number.isFinite).sort((a, b) => a - b); const rank = ordered.findIndex(x => x === Number(value)) + 1; const total = ordered.length || 32; return { rank: rank || null, tier: rank >= total - 9 ? 'WORST' : rank > 0 && rank <= 10 ? 'BEST' : 'MID' }; };
+        const weightedAverage = (field, weight) => {
+          const available = positionRows.filter(x => x[field] != null && Number(x[weight]) > 0);
+          const totalWeight = available.reduce((sum, x) => sum + Number(x[weight]), 0);
+          return totalWeight ? available.reduce((sum, x) => sum + Number(x[field]) * Number(x[weight]), 0) / totalWeight : null;
+        };
+        const rankOf = (field, value, higherIsBetter = false) => { const ordered = positionRows.map(x => x[field]).filter(x => x != null && Number.isFinite(Number(x))).map(Number).sort((a, b) => higherIsBetter ? b - a : a - b); const rank = value == null ? 0 : ordered.findIndex(x => x === Number(value)) + 1; const total = ordered.length || 32; return { rank: rank || null, tier: rank >= total - 9 ? 'WORST' : rank > 0 && rank <= 10 ? 'BEST' : 'MID' }; };
         const epa = rankOf('epa_per_play_allowed', row.epa_per_play_allowed);
         const success = rankOf('success_rate_allowed', row.success_rate_allowed);
         const explosive = rankOf('explosive_rate_allowed', row.explosive_rate_allowed);
         const stats = { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), ...epa }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, ...success }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, ...explosive } };
-        const source = 'nflverse · 2026 defense vs position';
-        return res.json({ opponentId, source, defense: defensePayload(group, abbr, stats, source, 'Current-season NFL defense-vs-position rates from the public nflverse release.', null, '2026') });
+        if (row.sack_rate_allowed != null) stats['SACK RATE'] = { value: `${(row.sack_rate_allowed*100).toFixed(1)}%`, ...rankOf('sack_rate_allowed', row.sack_rate_allowed, true) };
+        if (row.rush_yards_per_carry_allowed != null) stats['RUSH YDS/CARRY'] = { value: Number(row.rush_yards_per_carry_allowed.toFixed(2)), ...rankOf('rush_yards_per_carry_allowed', row.rush_yards_per_carry_allowed) };
+        if (row.yards_per_target_allowed != null) stats['REC YDS/TARGET'] = { value: Number(row.yards_per_target_allowed.toFixed(2)), ...rankOf('yards_per_target_allowed', row.yards_per_target_allowed) };
+        stats['EPA/PLAY'].leagueAverage = weightedAverage('epa_per_play_allowed', 'plays')?.toFixed(3);
+        stats['SUCCESS %'].leagueAverage = `${(weightedAverage('success_rate_allowed', 'plays')*100).toFixed(1)}%`;
+        stats['EXPLOSIVE %'].leagueAverage = `${(weightedAverage('explosive_rate_allowed', 'plays')*100).toFixed(1)}%`;
+        if (stats['SACK RATE']) stats['SACK RATE'].leagueAverage = `${(weightedAverage('sack_rate_allowed', 'dropbacks')*100).toFixed(1)}%`;
+        if (stats['RUSH YDS/CARRY']) stats['RUSH YDS/CARRY'].leagueAverage = weightedAverage('rush_yards_per_carry_allowed', 'carries')?.toFixed(2);
+        if (stats['REC YDS/TARGET']) stats['REC YDS/TARGET'].leagueAverage = weightedAverage('yards_per_target_allowed', 'targets')?.toFixed(2);
+        const source = 'sportsdataverse NFL DVP, 2026';
+        const defense = defensePayload(group, abbr, stats, source, '2026 opponent rates against this position. Success means EPA above zero; explosive means a dropback at or above 2.4 EPA or carry at or above 1.8 EPA. These rates are context, not a player projection.', Number(row.games) || null, '2026');
+        defense.exposure = { plays: row.plays, dropbacks: row.dropbacks, carries: row.carries, targets: row.targets, unattributedTargetShare: row.unattributed_target_share };
+        defense.dataQuality.updatedAt = '2026-11-30T01:54:23Z';
+        return res.json({ opponentId, source, defense });
       }
     }
     if (league === 'nhl') {
       const year = new Date().getUTCFullYear();
-      const season = Number(`${year}${year + 1}`);
+      const seasonStart = new Date().getUTCMonth() >= 6 ? year : year - 1;
+      const season = Number(`${seasonStart}${seasonStart + 1}`);
       const data = await espnGet(`https://api-web.nhle.com/v1/club-schedule-season/${encodeURIComponent(opponentId)}/${season}`);
       const games = (data.games || []).map(g => nhlScore(g, opponentId)).filter(Boolean).slice(-20);
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
@@ -205,7 +219,7 @@ export default async function handler(req, res) {
       .map(c => completedScore(c, teamId)).filter(Boolean);
     const allGames = (opponentSchedule.events || []).map(e => e.competitions?.[0]).filter(Boolean)
       .map(c => completedScore(c, opponentId)).filter(Boolean);
-    const sample = games.length ? games : allGames.slice(-10);
+    const sample = league === 'wnba' ? allGames : games.length ? games : allGames.slice(-10);
     const allowed = sample.length ? sample.reduce((n, g) => n + g.against, 0) / sample.length : null;
     const tempo = sample.length ? sample.reduce((n, g) => n + g.total, 0) / sample.length : null;
     if (league === 'wnba' && sample.length) {
