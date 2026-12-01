@@ -16,18 +16,11 @@ async function espnGet(url) {
 
 async function publicNbaDvp(teamId, position) {
   try {
-    const tree = await fetch('https://api.github.com/repos/jonathanlin1587/NBA-Predictor/git/trees/main?recursive=1', { headers: { 'User-Agent': UA } }).then(r => r.json());
-    const files = (tree.tree || []).map(x => x.path).filter(p => /^outputs\/.*\/dvp_full_.*\.json$/.test(p)).sort();
-    const path = files[files.length - 1];
-    if (!path) return null;
-    const dvp = await fetch(`https://raw.githubusercontent.com/jonathanlin1587/NBA-Predictor/main/${path}`).then(r => r.json());
     const teams = await espnGet('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams');
     let abbr = '';
     for (const sport of teams.sports || []) for (const league of sport.leagues || []) for (const entry of league.teams || []) if (String(entry.team?.id) === String(teamId)) abbr = entry.team?.abbreviation || '';
     const pos = String(position || 'G').toUpperCase();
     const bucket = ['PG','SG','SF','PF','C'].includes(pos) ? pos : pos === 'F' ? 'SF' : 'PG';
-    const fallbackStats = {};
-    for (const [key, label] of [['PTS','POINTS'],['REB','REBOUNDS'],['AST','ASSISTS'],['PRA','PRA']]) { const row = dvp[key]?.[bucket]?.[abbr]; if (row) fallbackStats[label] = { value: row.value, rank: row.rank, tier: row.rank <= 10 ? 'BEST' : row.rank >= 21 ? 'WORST' : 'MID' }; }
     try {
       const team = (teams.sports || []).flatMap(s => (s.leagues || []).flatMap(l => l.teams || [])).map(x => x.team).find(t => String(t?.id) === String(teamId));
       const rawHtml = await fetch('https://blog.statsbench.com/nba/defense-vs-position/').then(r => r.text());
@@ -47,11 +40,13 @@ async function publicNbaDvp(teamId, position) {
         if (Number.isFinite(value)) currentStats[label] = { value, rank: Number.isFinite(rank) ? rank : null, tier: rank <= 10 ? 'BEST' : rank >= 21 ? 'WORST' : 'MID' };
       }
       const components = ['POINTS','REBOUNDS','ASSISTS'].map(label => currentStats[label]).filter(Boolean);
-      if (components.length) currentStats.PRA = { value: Number(components.reduce((sum, item) => sum + Number(item.value), 0).toFixed(1)), rank: Math.round(components.reduce((sum, item) => sum + Number(item.rank || 0), 0) / components.length), tier: 'MID' };
+      if (components.length === 3) currentStats.PRA = { value: Number(components.reduce((sum, item) => sum + Number(item.value), 0).toFixed(1)), rank: null, tier: 'MID' };
       const currentSeasonStart = new Date().getUTCMonth() >= 7 ? new Date().getUTCFullYear() : new Date().getUTCFullYear() - 1;
       if (Object.keys(currentStats).length >= 4 && modified && Number(modified.slice(0, 4)) >= currentSeasonStart) {
         const source = `StatsBench NBA DVP · ${modified || 'current'}`;
-        return defensePayload(bucket, abbr, currentStats, source, 'Current-season position-defense tables for points, rebounds, assists, PRA, and 3-pointers allowed.', null, `${currentSeasonStart}-${String(currentSeasonStart + 1).slice(-2)}`);
+        const defense = defensePayload(bucket, abbr, currentStats, source, 'Current-season position-defense tables for points, rebounds, assists, and 3-pointers allowed. PRA is the sum of the three allowed rates, with no independent rank.', null, `${currentSeasonStart}-${String(currentSeasonStart + 1).slice(-2)}`);
+        defense.dataQuality.updatedAt = modified;
+        return defense;
       }
     } catch {}
     return null;
@@ -150,7 +145,7 @@ export default async function handler(req, res) {
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
     }
     if (league === 'nba') {
-      const defense = await publicNbaDvp(teamId, req.query.position);
+      const defense = await publicNbaDvp(opponentId, req.query.position);
       if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: defense.note });
     }
     if (league === 'nfl') {
