@@ -118,6 +118,13 @@ export default async function handler(req, res) {
       const games = (data.dates || []).flatMap(d => d.games || []).map(g => mlbScore(g, opponentId)).filter(Boolean).slice(-20);
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
       const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
+      const teamStats = await espnGet(`https://statsapi.mlb.com/api/v1/teams/${encodeURIComponent(opponentId)}/stats?stats=season&group=pitching&season=${year}`).catch(() => null);
+      const stat = teamStats?.stats?.[0]?.splits?.[0]?.stat;
+      if (stat) {
+        const gp = Number(stat.gamesPlayed) || games.length || 1;
+        const stats = { 'ERA': { value: Number(stat.era), rank: null, tier: 'MID' }, 'WHIP': { value: Number(stat.whip), rank: null, tier: 'MID' }, 'K/9': { value: Number(stat.strikeoutsPer9Inn), rank: null, tier: 'MID' }, 'BB/9': { value: Number(stat.walksPer9Inn), rank: null, tier: 'MID' }, 'HR/9': { value: Number(stat.homeRunsPer9), rank: null, tier: 'MID' }, 'RUNS/G': { value: Number((Number(stat.runs || 0) / gp).toFixed(2)), rank: null, tier: 'MID' } };
+        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: `MLB StatsAPI · ${year} team pitching`, defense: defensePayload('TEAM', String(opponentId), stats, `MLB StatsAPI · ${year} team pitching`, 'Team-level pitching context is live; position-specific batter defense ranks are not published by this source.'), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
+      }
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
     }
     if (league === 'nba') {
