@@ -48,13 +48,13 @@ async function publicNbaDvp(teamId, position) {
       }
       const components = ['POINTS','REBOUNDS','ASSISTS'].map(label => currentStats[label]).filter(Boolean);
       if (components.length) currentStats.PRA = { value: Number(components.reduce((sum, item) => sum + Number(item.value), 0).toFixed(1)), rank: Math.round(components.reduce((sum, item) => sum + Number(item.rank || 0), 0) / components.length), tier: 'MID' };
-      if (Object.keys(currentStats).length >= 4) {
+      const currentSeasonStart = new Date().getUTCMonth() >= 7 ? new Date().getUTCFullYear() : new Date().getUTCFullYear() - 1;
+      if (Object.keys(currentStats).length >= 4 && modified && Number(modified.slice(0, 4)) >= currentSeasonStart) {
         const source = `StatsBench NBA DVP · ${modified || 'current'}`;
-        return defensePayload(bucket, abbr, currentStats, source, 'Current position-defense tables for points, rebounds, assists, PRA, and 3-pointers allowed.', null);
+        return defensePayload(bucket, abbr, currentStats, source, 'Current-season position-defense tables for points, rebounds, assists, PRA, and 3-pointers allowed.', null, `${currentSeasonStart}-${String(currentSeasonStart + 1).slice(-2)}`);
       }
     } catch {}
-    const source = `Public NBA DVP fallback · ${path.split('/')[1]}`;
-    return Object.keys(fallbackStats).length ? defensePayload(bucket, abbr, fallbackStats, source, 'Fallback NBA position-defense snapshot; current StatsBench data was unavailable.') : null;
+    return null;
   } catch { return null; }
 }
 
@@ -110,8 +110,8 @@ function matchupSummary(stats) {
   return { grade, label, confidence, explanation };
 }
 
-function defensePayload(position, team, stats, source, note, sample = null) {
-  return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'PARTIAL_LIVE', sample, updatedAt: new Date().toISOString(), source }, note };
+function defensePayload(position, team, stats, source, note, sample = null, season = null) {
+  return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'CURRENT_SEASON', sample, season, updatedAt: new Date().toISOString(), source }, note };
 }
 
 async function publicMlbPitching(teamId, year) {
@@ -135,7 +135,7 @@ async function publicMlbPitching(teamId, year) {
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   const { league = 'nba', teamId, opponentId } = req.query;
   if (!['nba', 'wnba', 'nfl', 'mlb', 'nhl'].includes(String(league)) || !teamId || !opponentId) return res.status(400).json({ error: 'league, teamId, and opponentId are required' });
 
@@ -147,7 +147,7 @@ export default async function handler(req, res) {
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
       const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
       const pitching = await publicMlbPitching(opponentId, year).catch(() => null);
-      if (pitching) return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: pitching.source, defense: defensePayload('TEAM', pitching.teamName, pitching.stats, pitching.source, 'League-ranked team pitching context is live; batter position-specific ranks are not published by this source.', pitching.sample), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
+      if (pitching) return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: pitching.source, defense: defensePayload('TEAM', pitching.teamName, pitching.stats, pitching.source, 'Current-season league-ranked team pitching context is live; batter position-specific ranks are not published by this source.', pitching.sample, String(year)), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
     }
     if (league === 'nba') {
@@ -169,7 +169,7 @@ export default async function handler(req, res) {
         const explosive = rankOf('explosive_rate_allowed', row.explosive_rate_allowed);
         const stats = { 'EPA/PLAY': { value: Number(row.epa_per_play_allowed.toFixed(3)), ...epa }, 'SUCCESS %': { value: `${(row.success_rate_allowed*100).toFixed(1)}%`, ...success }, 'EXPLOSIVE %': { value: `${(row.explosive_rate_allowed*100).toFixed(1)}%`, ...explosive } };
         const source = 'nflverse · 2026 defense vs position';
-        return res.json({ opponentId, source, defense: defensePayload(group, abbr, stats, source, 'NFL defense-vs-position rates are based on the current public nflverse release.') });
+        return res.json({ opponentId, source, defense: defensePayload(group, abbr, stats, source, 'Current-season NFL defense-vs-position rates from the public nflverse release.', null, '2026') });
       }
     }
     if (league === 'nhl') {
@@ -190,7 +190,7 @@ export default async function handler(req, res) {
         const pk = rankOf('penaltyKillPct', stat.penaltyKillPct, false);
         const stats = { 'GOALS AGAINST/G': { value: Number(stat.goalsAgainstPerGame), ...ga }, 'SHOTS AGAINST/G': { value: Number(stat.shotsAgainstPerGame), ...sa }, 'PENALTY KILL %': { value: `${(Number(stat.penaltyKillPct || 0) * 100).toFixed(1)}%`, ...pk }, 'GOALS FOR/G': { value: Number(stat.goalsForPerGame), rank: null, tier: 'MID' }, 'SHOTS FOR/G': { value: Number(stat.shotsForPerGame), rank: null, tier: 'MID' } };
         const source = `NHL Stats API · ${season} team summary`;
-        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source, defense: defensePayload('TEAM', opponentId, stats, source, 'Live team defense and special-teams context. Player-position defensive ranks are not published by this source.', Number(stat.gamesPlayed) || games.length), note: 'Team defense metrics are shown with the schedule-based scoring environment.' });
+        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source, defense: defensePayload('TEAM', opponentId, stats, source, 'Current-season team defense and special-teams context. Player-position defensive ranks are not published by this source.', Number(stat.gamesPlayed) || games.length, String(season)), note: 'Team defense metrics are shown with the schedule-based scoring environment.' });
       }
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'NHL season schedule', note: 'Goals allowed and game tempo are calculated from completed NHL games.' });
     }
@@ -211,7 +211,7 @@ export default async function handler(req, res) {
     if (league === 'wnba' && sample.length) {
       const stats = { 'POINTS AGAINST/G': { value: Number(allowed.toFixed(1)), rank: null, tier: 'MID' }, 'GAME TOTAL/G': { value: Number(tempo.toFixed(1)), rank: null, tier: 'MID' } };
       const source = 'ESPN WNBA schedule context';
-      return res.json({ opponentId: String(opponentId), allowedPoints: Number(allowed.toFixed(1)), gameTempo: Number(tempo.toFixed(1)), sample: sample.length, source, defense: defensePayload('TEAM', String(opponentId), stats, source, 'Live team-level WNBA defense and game-environment context. Position-specific ranks are not published by the current provider.', sample.length), note: 'WNBA team context is shown while a position-defense source is unavailable.' });
+      return res.json({ opponentId: String(opponentId), allowedPoints: Number(allowed.toFixed(1)), gameTempo: Number(tempo.toFixed(1)), sample: sample.length, source, defense: defensePayload('TEAM', String(opponentId), stats, source, 'Current-season team-level WNBA defense and game-environment context. Position-specific ranks are not published by the current provider.', sample.length, String(season)), note: 'WNBA team context is shown while a position-defense source is unavailable.' });
     }
     return res.json({
       opponentId: String(opponentId),
