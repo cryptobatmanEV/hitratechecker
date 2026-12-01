@@ -28,10 +28,10 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
   const { league = 'nba', teamId, opponentId } = req.query;
-  if (!['nba', 'wnba'].includes(String(league)) || !teamId || !opponentId) return res.status(400).json({ error: 'league, teamId, and opponentId are required' });
+  if (!['nba', 'wnba', 'nfl'].includes(String(league)) || !teamId || !opponentId) return res.status(400).json({ error: 'league, teamId, and opponentId are required' });
 
   try {
-    const sport = 'basketball';
+    const sport = league === 'nfl' ? 'football' : 'basketball';
     const season = seasonFor(league);
     const [teamSchedule, opponentSchedule] = await Promise.all([
       espnGet(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams/${encodeURIComponent(teamId)}/schedule?season=${season}`),

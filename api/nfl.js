@@ -183,6 +183,7 @@ export default async function handler(req, res) {
       const opp = (upcoming.comp.competitors || []).find(c => String(c.id) !== String(teamId));
       if (!us || !opp) return res.json(null);
       return res.json({
+        oppId: opp.team?.id || null,
         opp: opp.team?.abbreviation || opp.team?.displayName || opp.team?.name || '',
         date: (upcoming.comp.date || upcoming.event.date || '').slice(0, 10),
         isHome: us.homeAway === 'home',
