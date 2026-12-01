@@ -223,12 +223,15 @@ function nflMatchupLens(stat) {
   if(label.includes('rec')||label.includes('target')) return {keys:['REC YDS/TARGET','SUCCESS %','EXPLOSIVE %'],boxKeys:label.includes('target')?['TARGETS/G']:label.includes('reception')?['RECEPTIONS/G']:['REC YDS/G']};
   return {keys:[],boxKeys:[]};
 }
+function seasonForSport(sport,date){
+  const year=Number(String(date).slice(0,4)),month=Number(String(date).slice(5,7));
+  return ['NFL','CFB','NBA','NHL'].includes(sport)&&month<7?year-1:year;
+}
 function opportunityData(sport, mlbGroup, player, games) {
   const sorted=[...(games||[])].filter(g=>g?._date).sort((a,b)=>String(b._date).localeCompare(String(a._date)));
   if(!sorted.length)return null;
-  const seasonOf=date=>{const year=Number(String(date).slice(0,4));const month=Number(String(date).slice(5,7));return ['NFL','CFB','NBA','NHL'].includes(sport)&&month<7?year-1:year;};
-  const season=seasonOf(sorted[0]._date);
-  const seasonGames=sorted.filter(g=>seasonOf(g._date)===season);
+  const season=seasonForSport(sport,sorted[0]._date);
+  const seasonGames=sorted.filter(g=>seasonForSport(sport,g._date)===season);
   const position=String(player?.position||'').toUpperCase();
   const toMinutes=value=>{const parts=String(value||'').split(':').map(Number);return parts.length===2&&parts.every(Number.isFinite)?parts[0]+parts[1]/60:null;};
   let definitions=[];
@@ -865,12 +868,12 @@ function App(){
   };
   const mergeGameLogs=(...logs)=>{const seen=new Set();return logs.flat().filter(g=>{const key=[g._date||'',g._opp||'',g.pts??'',g.reb??'',g.ast??'',g.passYds??'',g.rushYds??'',g.recYds??''].join('|');if(seen.has(key))return false;seen.add(key);return true;});};
   // NBA/WNBA season logs are intentionally short at the start of a season.
-  // Merge them with career history so L5/L10/L30 always mean the player's
+  // Merge them with career history so L5/L10/L20 always mean the player's
   // actual most recent games, while SEASON remains the current season only.
   const recentG=(isMLB||isNBA||isWNBA)?mergeGameLogs(gameLog,carLog):gameLog;
   const l5=hasData?hitRate(recentG.slice(0,5),getVal,lineNum,ou):null;
   const l10=hasData?hitRate(recentG.slice(0,10),getVal,lineNum,ou):null;
-  const l30=hasData?hitRate(recentG.slice(0,30),getVal,lineNum,ou):null;
+  const l20=hasData?hitRate(recentG.slice(0,20),getVal,lineNum,ou):null;
   const seasonR=hasData?hitRate(gameLog,getVal,lineNum,ou):null;
   const careerAllG=(isNFL||isCFB||isNHL||isWNBA||isNBA||isMLB)?mergeGameLogs(gameLog,carLog):carLog;
   const _rawLogGames=(isNFL||isCFB||isNHL||isWNBA||isNBA)?careerAllG:gameLog;
@@ -887,7 +890,7 @@ function App(){
   });
   const applyLogFilters=()=>{setLogFilters({search:logSearchDraft.trim(),date:logDateDraft,from:logFromDraft,to:logToDraft});setLogPage(0);setLogExpanded(true);};
   const h2hG=hasData&&h2hAct?logGames.filter(g=>(g._opp||"").toLowerCase().includes(h2hAct.toLowerCase())):[];
-  const chartSource=chartMode==='h2h'&&h2hAct?h2hG:chartRange==='last5'?recentG.slice(0,5):chartRange==='last30'?recentG.slice(0,30):chartRange==='season'?gameLog:recentG.slice(0,10);
+  const chartSource=chartMode==='h2h'&&h2hAct?h2hG:chartRange==='last5'?recentG.slice(0,5):chartRange==='last20'?recentG.slice(0,20):chartRange==='season'?gameLog:recentG.slice(0,10);
   const chartGames=chartSource.slice(0,chartMode==='h2h'?10:chartSource.length).reverse();
   const chartMax=Math.max(Number.isFinite(lineNum)?lineNum:0,...chartGames.map(g=>Number(getVal(g))||0),1);
   const chartMid=Math.max(1,Math.round(chartMax/2));
@@ -910,9 +913,11 @@ function App(){
   const analysisStd=analysisAvg!=null?Math.sqrt(analysisValues.reduce((sum,value)=>sum+(value-analysisAvg)**2,0)/analysisValues.length):null;
   const analysisHits=Number.isFinite(lineNum)&&analysisValues.length?analysisValues.filter(v=>ou==='over'?v>lineNum:v<lineNum).length:null;
   const analysisEdge=analysisAvg!=null&&Number.isFinite(lineNum)?analysisAvg-lineNum:null;
-  const splitGames=(isNFL||isCFB||isNHL||isWNBA||isNBA)?careerAllG:gameLog;
-  const homeG=hasData?splitGames.filter(g=>g._isHome):[];
-  const awayG=hasData?splitGames.filter(g=>!g._isHome):[];
+  const latestLogDate=gameLog.map(g=>String(g._date||'')).sort().at(-1);
+  const splitSeason=latestLogDate?seasonForSport(sport,latestLogDate):null;
+  const splitSeasonGames=hasData?gameLog.filter(g=>g._date&&seasonForSport(sport,g._date)===splitSeason):[];
+  const homeG=splitSeasonGames.filter(g=>g._isHome===true);
+  const awayG=splitSeasonGames.filter(g=>g._isHome===false);
   const homeR=homeG.length?hitRate(homeG,getVal,lineNum,ou):null;
   const awayR=awayG.length?hitRate(awayG,getVal,lineNum,ou):null;
   const streak=hasData?calcStreak(gameLog,getVal,lineNum,ou):0;
@@ -946,8 +951,8 @@ function App(){
     <div className="app-shell">
       {quickOpen&&hasData&&<><div className="drawer-backdrop" onClick={()=>{setQuickOpen(false);clearAll();setGlobalQ('');}}/><aside className="detail-drawer quick-research-drawer" aria-label="Quick player research">
         <div className="drawer-head"><div><div className="label-sm">PLAYER RESEARCH</div><h2 style={{fontSize:24,lineHeight:1.2}}>{playerName}</h2><div style={{color:"var(--text-muted)",fontSize:12,marginTop:4}}>{activeStatLabel}{Number.isFinite(lineNum)?` · ${ou.toUpperCase()} ${lineNum}`:""}</div></div><button className="drawer-close" onClick={()=>{setQuickOpen(false);clearAll();setGlobalQ('');}}>Close</button></div>
-        <div style={{display:"flex",gap:4,flexWrap:"wrap",marginBottom:14}}>{[['last5','L5'],['last10','L10'],['last30','L30'],['season','SEASON']].map(([key,label])=><button key={key} className={`sport-btn ${chartMode!=='h2h'&&chartRange===key?'active':''}`} style={{borderRadius:2,padding:"5px 8px",fontSize:10}} onClick={()=>{setChartRange(key);setChartMode("last10");}}>{label}</button>)}<select className="stat-select" value={statIdx} onChange={e=>changeQuickStat(parseInt(e.target.value))} style={{width:"auto",minWidth:112,padding:"6px 24px 6px 8px",fontSize:10}} aria-label="Choose another stat">{statList.map((s,i)=><option key={i} value={i}>{s.label}</option>)}</select>{h2hAct&&<button className={`sport-btn ${chartMode==='h2h'?'active':''}`} style={{borderRadius:2,padding:"5px 8px",fontSize:10}} onClick={()=>setChartMode("h2h")}>H2H</button>}</div>
-        <div className="sec-title">{chartMode==='h2h'&&h2hAct?`H2H · ${h2hAct.toUpperCase()}`:chartRange==='last5'?"LAST 5 GAMES":chartRange==='last30'?"LAST 30 GAMES":chartRange==='season'?"SEASON":"LAST 10 GAMES"}</div>
+        <div style={{display:"flex",gap:4,flexWrap:"wrap",marginBottom:14}}>{[['last5','L5'],['last10','L10'],['last20','L20'],['season','SEASON']].map(([key,label])=><button key={key} className={`sport-btn ${chartMode!=='h2h'&&chartRange===key?'active':''}`} style={{borderRadius:2,padding:"5px 8px",fontSize:10}} onClick={()=>{setChartRange(key);setChartMode("last10");}}>{label}</button>)}<select className="stat-select" value={statIdx} onChange={e=>changeQuickStat(parseInt(e.target.value))} style={{width:"auto",minWidth:112,padding:"6px 24px 6px 8px",fontSize:10}} aria-label="Choose another stat">{statList.map((s,i)=><option key={i} value={i}>{s.label}</option>)}</select>{h2hAct&&<button className={`sport-btn ${chartMode==='h2h'?'active':''}`} style={{borderRadius:2,padding:"5px 8px",fontSize:10}} onClick={()=>setChartMode("h2h")}>H2H</button>}</div>
+        <div className="sec-title">{chartMode==='h2h'&&h2hAct?`H2H · ${h2hAct.toUpperCase()}`:chartRange==='last5'?"LAST 5 GAMES":chartRange==='last20'?"LAST 20 GAMES":chartRange==='season'?"SEASON":"LAST 10 GAMES"}</div>
         <div className={`last10-chart-shell ${chartGames.length>14?'dense-chart-shell':''}`} style={{marginTop:8}}><div className="last10-axis last10-axis-left" aria-hidden="true"><span>{chartMax}</span><span>{chartMid}</span><span>0</span></div><div className="last10-chart-scroll"><div className={`last10-chart ${chartGames.length>14?'dense-chart':''}`}>{hasPrizePicksMarker&&<div className="projection-marker" style={{bottom:`max(0px,calc(${linePct}% - 20px))`}}><span>PP LINE {lineNum}</span></div>}{chartGames.map((game,i)=>{const value=getVal(game);const valid=value!=null&&!Number.isNaN(Number(value));const hasLine=Number.isFinite(lineNum);const hit=valid&&hasLine&&(ou==='over'?value>lineNum:value<lineNum);const barHeight=valid?Math.max(5,Math.min(100,(Number(value)/chartMax)*100)):5;return <div className="last10-bar-wrap" key={i}><div className={`last10-bar ${valid?(hasLine?(hit?'hit':'miss'):''):''}`} style={{height:`${barHeight}%`}}/><span className="last10-value" style={{bottom:`calc(${barHeight}% + 4px)`}}>{valid?value:' '}</span><span className="last10-label" title={(game._date||'').toString().slice(0,10)}>{(game._date||'').toString().slice(5,10)}</span></div>;})}</div></div><div className="last10-axis last10-axis-right" aria-hidden="true"><span>{chartMax}</span><span>{chartMid}</span><span>0</span></div></div>
         <div style={{fontSize:10,color:"var(--text-muted)",marginTop:18}}>{Number.isFinite(lineNum)?"Green cleared the line; red did not. Season dates fit in the chart.":"No current PrizePicks line for this category; showing game values without a marker."}</div>
       </aside></>}
@@ -1212,9 +1217,9 @@ function App(){
         <div className="card">
           <div className="sec-title">{playerName} · {statList[statIdx]?.label} {ou==="over"?"Over":"Under"} {lineNum}<span style={{marginLeft:8,fontSize:10,color:"rgba(255,255,255,0.3)",fontWeight:400}}>({logGames.length} games)</span></div>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:16,flexWrap:"wrap"}}>
-            <div className="sec-title" style={{margin:0}}>{chartMode==='h2h'&&h2hAct?`H2H · ${h2hAct.toUpperCase()}`:chartRange==='last5'?"LAST 5 GAMES":chartRange==='last30'?"LAST 30 GAMES":chartRange==='season'?"SEASON":"LAST 10 GAMES"}</div>
+            <div className="sec-title" style={{margin:0}}>{chartMode==='h2h'&&h2hAct?`H2H · ${h2hAct.toUpperCase()}`:chartRange==='last5'?"LAST 5 GAMES":chartRange==='last20'?"LAST 20 GAMES":chartRange==='season'?"SEASON":"LAST 10 GAMES"}</div>
             <div style={{display:"flex",gap:4,flexWrap:"wrap",justifyContent:"flex-end"}}>
-              {[['last5','L5'],['last10','L10'],['last30','L30'],['season','SEASON']].map(([key,label])=><button key={key} className={`sport-btn ${chartMode!=='h2h'&&chartRange===key?'active':''}`} style={{borderRadius:2,padding:"4px 9px",fontSize:10}} onClick={()=>{setChartRange(key);setChartMode("last10");}}>{label}</button>)}
+              {[['last5','L5'],['last10','L10'],['last20','L20'],['season','SEASON']].map(([key,label])=><button key={key} className={`sport-btn ${chartMode!=='h2h'&&chartRange===key?'active':''}`} style={{borderRadius:2,padding:"4px 9px",fontSize:10}} onClick={()=>{setChartRange(key);setChartMode("last10");}}>{label}</button>)}
               {(h2hAct||wnbaNextOpp?.opp)&&<button className={`sport-btn ${chartMode==='h2h'?'active':''}`} style={{borderRadius:2,padding:"4px 9px",fontSize:10}} onClick={()=>{const opp=wnbaNextOpp?.opp||h2hAct;setH2hIn(opp);setH2hAct(opp);setChartMode("h2h");}}>H2H{wnbaNextOpp?.opp?` · ${wnbaNextOpp.opp}`:""}</button>}
             </div>
           </div>
@@ -1228,14 +1233,14 @@ function App(){
             <div className="last10-axis last10-axis-right" aria-hidden="true"><span>{chartMax}</span><span>{chartMid}</span><span>0</span></div>
           </div>
           <div style={{fontSize:10,color:'var(--text-muted)',margin:'18px 0 8px'}}>Bars show actual game-log values against the selected line. Green cleared it, red did not.</div>
-          <div style={{display:"flex",gap:6,marginBottom:8}}><RateCard label="L5" data={l5}/><RateCard label="L10" data={l10}/><RateCard label="L30" data={l30}/><RateCard label="SEASON" data={seasonR}/></div>
+          <div style={{display:"flex",gap:6,marginBottom:8}}><RateCard label="L5" data={l5}/><RateCard label="L10" data={l10}/><RateCard label="L20" data={l20}/><RateCard label="SEASON" data={seasonR}/></div>
           <div style={{display:"flex",gap:6}}>
             {(isMLB||isNHL||isDota||isWNBA||isNBA)&&careerR&&<RateCard label="CAREER" data={careerR} gold/>}
-            {(isMLB||isNHL||isWNBA||isNBA)&&<RateCard label="HOME" data={homeR} empty="No home games"/>}
-            {(isMLB||isNHL||isWNBA||isNBA)&&<RateCard label="AWAY" data={awayR} empty="No away games"/>}
+            {(isMLB||isNHL||isWNBA||isNBA||isNFL||isCFB)&&<RateCard label="HOME · SEASON" data={homeR} empty="No home games"/>}
+            {(isMLB||isNHL||isWNBA||isNBA||isNFL||isCFB)&&<RateCard label="AWAY · SEASON" data={awayR} empty="No away games"/>}
             <RateCard label={"H2H"+(h2hAct?` ${h2hAct.toUpperCase()}`:"")} data={h2hR} empty={h2hAct?"No games":"Set below"}/>
           </div>
-          {analysisValues.length>0&&<div className="analyst-summary"><div className="label-sm">RECORDED RESULTS · {chartRange==='season'?'SEASON':chartRange==='last5'?'LAST 5':chartRange==='last30'?'LAST 30':'LAST 10'} · {analysisValues.length} GAMES</div><div className="analyst-grid"><div><span>AVERAGE</span><b>{analysisAvg.toFixed(1)}</b></div><div><span>MEDIAN</span><b>{analysisMedian.toFixed(1)}</b></div><div><span>MIN / MAX</span><b>{analysisMin} / {analysisMax}</b></div><div><span>STD DEV</span><b>{analysisStd.toFixed(1)}</b></div><div><span>HIT RATE</span><b>{analysisHits==null?'—':`${Math.round(analysisHits/analysisValues.length*100)}%`}</b></div><div><span>AVG MINUS LINE</span><b>{analysisEdge==null?'—':`${analysisEdge>=0?'+':''}${analysisEdge.toFixed(1)}`}</b></div></div><small>Calculated from the selected game-log sample and line. This is a historical difference, not expected value.</small></div>}
+          {analysisValues.length>0&&<div className="analyst-summary"><div className="label-sm">RECORDED RESULTS · {chartRange==='season'?'SEASON':chartRange==='last5'?'LAST 5':chartRange==='last20'?'LAST 20':'LAST 10'} · {analysisValues.length} GAMES</div><div className="analyst-grid"><div><span>AVERAGE</span><b>{analysisAvg.toFixed(1)}</b></div><div><span>MEDIAN</span><b>{analysisMedian.toFixed(1)}</b></div><div><span>MIN / MAX</span><b>{analysisMin} / {analysisMax}</b></div><div><span>STD DEV</span><b>{analysisStd.toFixed(1)}</b></div><div><span>HIT RATE</span><b>{analysisHits==null?'—':`${Math.round(analysisHits/analysisValues.length*100)}%`}</b></div><div><span>AVG MINUS LINE</span><b>{analysisEdge==null?'—':`${analysisEdge>=0?'+':''}${analysisEdge.toFixed(1)}`}</b></div></div><small>Calculated from the selected game-log sample and line. This is a historical difference, not expected value.</small></div>}
         </div>
 
         {isMLB&&carStats&&(<div className="career-card"><div className="ct">CAREER STATS · All Time</div><div className="stat-grid-4">{mlbGrp==="hitting"?<><SB label="AVG" value={carStats.avg||"—"} color="var(--amber)"/><SB label="OPS" value={carStats.ops||"—"} color="var(--amber)"/><SB label="HR" value={carStats.homeRuns} color="var(--amber)"/><SB label="RBI" value={carStats.rbi} color="var(--amber)"/><SB label="HITS" value={carStats.hits} color="var(--amber)"/><SB label="BB" value={carStats.baseOnBalls} color="var(--amber)"/><SB label="K" value={carStats.strikeOuts} color="var(--amber)"/><SB label="SB" value={carStats.stolenBases} color="var(--amber)"/></>:<><SB label="ERA" value={carStats.era||"—"} color="var(--amber)"/><SB label="WHIP" value={carStats.whip||"—"} color="var(--amber)"/><SB label="K" value={carStats.strikeOuts} color="var(--amber)"/><SB label="W" value={carStats.wins} color="var(--amber)"/><SB label="IP" value={carStats.inningsPitched||"—"} color="var(--amber)"/><SB label="BB" value={carStats.baseOnBalls} color="var(--amber)"/><SB label="HR" value={carStats.homeRuns} color="var(--amber)"/><SB label="ER" value={carStats.earnedRuns} color="var(--amber)"/></>}</div></div>)}
