@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const NFL_DVP = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'api', 'nfl-dvp-2026.json'), 'utf8'));
+let nflDvpCache = null;
 const MLB_PITCHING_CACHE = new Map();
 
 const UA = 'curl/8.7.1';
@@ -12,6 +13,31 @@ async function espnGet(url) {
   const r = await fetch(url.replace('http://', 'https://'), { headers: { 'User-Agent': UA } });
   if (!r.ok) throw new Error(`ESPN ${r.status}`);
   return r.json();
+}
+
+async function currentNflDvp() {
+  const year = seasonFor('nfl');
+  if (nflDvpCache?.year === year && Date.now() - nflDvpCache.at < 60 * 60 * 1000) return nflDvpCache;
+  try {
+    const release = await fetch('https://api.github.com/repos/sportsdataverse/sportsdataverse-data/releases/tags/nfl_defense_vs_position', { headers: { 'User-Agent': UA } }).then(r => {
+      if (!r.ok) throw new Error(`NFL release metadata ${r.status}`);
+      return r.json();
+    });
+    const asset = release.assets?.find(a => a.name === `defense_vs_position_${year}.parquet`);
+    if (!asset) throw new Error(`No ${year} NFL position-defense release`);
+    const response = await fetch(asset.browser_download_url);
+    if (!response.ok) throw new Error(`NFL position-defense file ${response.status}`);
+    const [{ parquetReadObjects }, { compressors }] = await Promise.all([import('hyparquet'), import('hyparquet-compressors')]);
+    const rawRows = await parquetReadObjects({ file: await response.arrayBuffer(), compressors });
+    const rows = rawRows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value])));
+    if (rows.length !== 128 || rows.some(row => row.season !== year || !row.team_id || !row.position_group)) throw new Error('Invalid NFL position-defense release');
+    nflDvpCache = { year, rows, updatedAt: asset.updated_at, status: 'CURRENT_SEASON', at: Date.now() };
+    return nflDvpCache;
+  } catch {
+    if (year !== 2026) return null;
+    nflDvpCache = { year, rows: NFL_DVP, updatedAt: '2026-11-30T01:54:23Z', status: 'SNAPSHOT', at: Date.now() };
+    return nflDvpCache;
+  }
 }
 
 async function publicNbaDvp(teamId, position) {
@@ -149,11 +175,12 @@ export default async function handler(req, res) {
       if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: defense.note });
     }
     if (league === 'nfl') {
+      const dvp = await currentNflDvp();
       const group = ['QB','RB','WR','TE'].includes(String(req.query.position || '').toUpperCase()) ? String(req.query.position).toUpperCase() : 'WR';
-      const row = NFL_DVP.find(x => String(x.team_id) === String(opponentId) && x.position_group === group);
+      const row = dvp?.rows.find(x => String(x.team_id) === String(opponentId) && x.position_group === group);
       if (row) {
         const abbr = row.pos_team;
-        const positionRows = NFL_DVP.filter(x => x.position_group === group);
+        const positionRows = dvp.rows.filter(x => x.position_group === group);
         const weightedAverage = (field, weight) => {
           const available = positionRows.filter(x => x[field] != null && Number(x[weight]) > 0);
           const totalWeight = available.reduce((sum, x) => sum + Number(x[weight]), 0);
@@ -173,10 +200,11 @@ export default async function handler(req, res) {
         if (stats['SACK RATE']) stats['SACK RATE'].leagueAverage = `${(weightedAverage('sack_rate_allowed', 'dropbacks')*100).toFixed(1)}%`;
         if (stats['RUSH YDS/CARRY']) stats['RUSH YDS/CARRY'].leagueAverage = weightedAverage('rush_yards_per_carry_allowed', 'carries')?.toFixed(2);
         if (stats['REC YDS/TARGET']) stats['REC YDS/TARGET'].leagueAverage = weightedAverage('yards_per_target_allowed', 'targets')?.toFixed(2);
-        const source = 'sportsdataverse NFL DVP, 2026';
-        const defense = defensePayload(group, abbr, stats, source, '2026 opponent rates against this position. Success means EPA above zero; explosive means a dropback at or above 2.4 EPA or carry at or above 1.8 EPA. These rates are context, not a player projection.', Number(row.games) || null, '2026');
+        const source = `sportsdataverse NFL DVP, ${dvp.year}`;
+        const defense = defensePayload(group, abbr, stats, source, `${dvp.year} opponent rates against this position. Success means EPA above zero; explosive means a dropback at or above 2.4 EPA or carry at or above 1.8 EPA. These rates are context, not a player projection.`, Number(row.games) || null, String(dvp.year));
         defense.exposure = { plays: row.plays, dropbacks: row.dropbacks, carries: row.carries, targets: row.targets, unattributedTargetShare: row.unattributed_target_share };
-        defense.dataQuality.updatedAt = '2026-11-30T01:54:23Z';
+        defense.dataQuality.updatedAt = dvp.updatedAt;
+        defense.dataQuality.status = dvp.status;
         return res.json({ opponentId, source, defense });
       }
     }

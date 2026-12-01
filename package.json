@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hyparquet": "1.33.2",
+    "hyparquet-compressors": "1.1.3"
+  }
+}
