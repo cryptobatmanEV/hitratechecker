@@ -6,7 +6,8 @@ const UA = 'curl/8.7.1';
 const PP_LEAGUE = { nba:'7', wnba:'3', nfl:'9', cfb:'15', mlb:'2', nhl:'8', lol:'121', dota:'174', cs2:'265', tennis:'5' };
 
 const PITCHING_STATS = new Set([
-  'Pitcher Strikeouts','Pitching Outs','Hits Allowed','Earned Runs Allowed','Walks Allowed'
+  'Pitcher Strikeouts','Pitching Outs','Hits Allowed','Earned Runs Allowed','Walks Allowed',
+  'Pitches Thrown','Batters Faced','HR Allowed'
 ]);
 
 const CALCS = {
@@ -14,7 +15,9 @@ const CALCS = {
     'Points':g=>g.pts, 'Rebounds':g=>g.reb, 'Assists':g=>g.ast,
     'Steals':g=>g.stl, 'Blocks':g=>g.blk, '3-Pt Made':g=>g.fg3m,
     'Turnovers':g=>g.tov, 'FG Made':g=>g.fgm, 'FT Made':g=>g.ftm,
-    'FT Attempts':g=>g.fta,
+    'Fantasy Score':g=>(g.pts||0)+(g.reb||0)*1.2+(g.ast||0)*1.5+(g.blk||0)*3+(g.stl||0)*3-(g.tov||0),
+    'FT Attempts':g=>g.fta, '3-Pt Attempts':g=>g.fg3a,
+    'FG Attempts':g=>g.fga, 'Minutes':g=>g.min,
     'Pts+Rebs+Asts':g=>(g.pts||0)+(g.reb||0)+(g.ast||0),
     'Blks+Stls':g=>(g.blk||0)+(g.stl||0),
     'Rebs+Asts':g=>(g.reb||0)+(g.ast||0),
@@ -22,7 +25,9 @@ const CALCS = {
     'Pts+Asts':g=>(g.pts||0)+(g.ast||0),
   },
   mlb: {
-    'Hits':g=>g.stat?.hits,
+    'Hits':g=>g.stat?.hits, 'Doubles':g=>g.stat?.doubles,
+    'Triples':g=>g.stat?.triples, 'Hit By Pitch':g=>g.stat?.hitByPitch,
+    'Plate Appearances':g=>g.stat?.plateAppearances,
     'Singles':g=>{const s=g.stat||{};return(s.hits||0)-(s.doubles||0)-(s.triples||0)-(s.homeRuns||0);},
     'Total Bases':g=>{const s=g.stat||{};const sg=(s.hits||0)-(s.doubles||0)-(s.triples||0)-(s.homeRuns||0);return sg+2*(s.doubles||0)+3*(s.triples||0)+4*(s.homeRuns||0);},
     'Home Runs':g=>g.stat?.homeRuns,'RBIs':g=>g.stat?.rbi,
@@ -33,6 +38,9 @@ const CALCS = {
     'Hits Allowed':g=>g.stat?.hits,
     'Earned Runs Allowed':g=>g.stat?.earnedRuns,
     'Walks Allowed':g=>g.stat?.baseOnBalls,
+    'Batters Faced':g=>g.stat?.battersFaced,
+    'Pitches Thrown':g=>g.stat?.numberOfPitches ?? g.stat?.pitchesThrown,
+    'HR Allowed':g=>g.stat?.homeRuns,
   },
   nfl: {
     'Pass Yards':g=>g.passYds||0, 'Passing Yards':g=>g.passYds||0,
@@ -46,6 +54,8 @@ const CALCS = {
     'Interceptions':g=>g.passInt||0, 'Carries':g=>g.rushAtt||0,
     'Targets':g=>g.tgt||0, 'Kicking Points':g=>(g.fgm||0)*3+(g.xpm||0),
     'Field Goals Made':g=>g.fgm||0,
+    'Field Goal Attempts':g=>g.fga||0,
+    'Extra Points Made':g=>g.xpm||0,
     'Fantasy Score':g=>(g.passYds||0)*0.04+(g.passTDs||0)*4+(g.rushYds||0)*0.1+(g.rushTDs||0)*6+(g.recYds||0)*0.1+(g.rec||0)+(g.passInt||0)*(-1),
     'Rush+Rec TDs':g=>(g.rushTDs||0)+(g.recTDs||0),
     'Rush+Rec Yards':g=>(g.rushYds||0)+(g.recYds||0),
@@ -63,6 +73,10 @@ const CALCS = {
     'Points':g=>(g.stat?.goals||0)+(g.stat?.assists||0),
     'Shots On Goal':g=>g.stat?.shots,'Saves':g=>g.stat?.saves,
     'Goals Against':g=>g.stat?.goalsAgainst,
+    'Blocked Shots':g=>g.stat?.blockedShots,
+    'Hits':g=>g.stat?.hits,
+    'Power Play Points':g=>g.stat?.powerPlayPoints,
+    'Penalty Minutes':g=>g.stat?.pim,
   },
   // LoL: PP uses "MAP N StatName" or "MAPS N-M StatName" — resolved dynamically below
   lol: {
@@ -75,9 +89,13 @@ const CALCS = {
     'GPM':g=>g.gpm,'Gold Per Minute':g=>g.gpm,
     'XPM':g=>g.xpm,'Experience Per Minute':g=>g.xpm,
   },
-  // CS2: kills only via GRID (free, no credits)
+  // CS2: use only recorded categories; absent HLTV assist/headshot fields remain null.
   cs2: {
     'Kills':g=>g.kills,
+    'Deaths':g=>g.deaths,
+    'Assists':g=>g.assists,
+    'Headshots':g=>g.headshots,
+    'HS %':g=>g.headshots!=null&&g.kills>0?Math.round(g.headshots/g.kills*100):null,
   },
   // Tennis: stats derived from score string — no aces/DFs available from free API
   tennis: {
@@ -87,7 +105,8 @@ const CALCS = {
     'Total Tie Breaks': g => g.totalTieBreaks,
   },
 };
-CALCS.wnba = CALCS.nba;
+CALCS.wnba = { ...CALCS.nba };
+delete CALCS.wnba['Fantasy Score'];
 
 // Dynamically resolve PP stat types that include map prefixes
 // e.g. "MAP 4 Kills" → g.maps[3].kills
@@ -95,9 +114,9 @@ CALCS.wnba = CALCS.nba;
 // Falls back to series total for Dota (no per-map data in game log)
 const BASE_STAT = {
   Kills:   (g, maps) => maps ? maps.reduce((s,m)=>s+(m?.kills||0),0)   : (g.kills||0),
-  Headshots: (g, maps) => maps ? maps.reduce((s,m)=>s+(m?.headshots||0),0) : (g.headshots||0),
+  Headshots: (g, maps) => maps ? maps.some(m=>m?.headshots==null)?null:maps.reduce((s,m)=>s+m.headshots,0) : g.headshots,
   Deaths:  (g, maps) => maps ? maps.reduce((s,m)=>s+(m?.deaths||0),0)  : (g.deaths||0),
-  Assists: (g, maps) => maps ? maps.reduce((s,m)=>s+(m?.assists||0),0) : (g.assists||0),
+  Assists: (g, maps) => maps ? maps.some(m=>m?.assists==null)?null:maps.reduce((s,m)=>s+m.assists,0) : g.assists,
   CS:      (g, maps) => maps ? maps.reduce((s,m)=>s+(m?.cs||0),0)      : (g.cs||0),
   GPM:     (g)       => g.gpm||0,
   XPM:     (g)       => g.xpm||0,
@@ -151,6 +170,11 @@ const STAT_ALIASES = {
   pa:  ['pa','ptsasts','pointsassists','pts+asts','pts asts'],
   ra:  ['ra','rebsasts','reboundsassists','rebs+asts','rebs asts'],
   '3pointers': ['3pointers','3ptmade','threepointers','threepointfieldgoalsmade'],
+  '3pointattempts': ['3pointattempts','3ptattempts','3ptattempted','threepointfieldgoalsattempted'],
+  'fgattempts': ['fgattempts','fieldgoalattempts','fieldgoalsattempted'],
+  'rectds': ['rectds','receivingtds','receivingtouchdowns'],
+  'fantasyscore': ['fantasyscore','ppfantasyscore'],
+  'blksstls': ['blksstls','blockssteals'],
   ftmade: ['ftmade','freethrowsmade','free throwsmade'],
   ftattempted: ['ftattempted','ftattempts','freethrowsattempted','freethrowsattempts']
 };

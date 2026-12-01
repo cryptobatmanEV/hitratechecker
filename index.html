@@ -27,8 +27,8 @@
     .tool-input{width:100%;background:var(--surface-2);border:1px solid rgba(255,255,255,0.1);border-radius:var(--radius-control);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:12px 16px;outline:none;transition:all .15s var(--ease-out);}
     .tool-input:focus{border-color:rgba(0,220,110,0.5);background:rgba(0,220,110,0.04);}
     .tool-input::placeholder{color:rgba(255,255,255,0.25);}
-    .stat-select{width:100%;background:var(--surface-2);border:1px solid rgba(255,255,255,0.1);border-radius:var(--radius-control);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:12px 16px;outline:none;cursor:pointer;appearance:none;}
-    .stat-select option{background:var(--surface-2);}
+    .stat-select{width:100%;background:var(--surface-2);border:1px solid rgba(255,255,255,0.1);border-radius:var(--radius-control);color:var(--text);color-scheme:dark;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:12px 16px;outline:none;cursor:pointer;appearance:none;}
+    .stat-select option{background:#11191a;color:#e9f7f0;}
     .dropdown{position:absolute;top:100%;left:0;right:0;z-index:100;background:var(--surface-2);border:1px solid rgba(0,220,110,0.25);border-top:none;border-radius:0 0 var(--radius-control) var(--radius-control);max-height:240px;overflow-y:auto;}
     .dropdown-item{padding:10px 16px;cursor:pointer;font-size:12px;color:rgba(255,255,255,0.7);border-bottom:1px solid rgba(255,255,255,0.04);}
     .dropdown-item:hover,.dropdown-item:active{background:rgba(0,220,110,0.1);color:#00dc6e;}
@@ -61,6 +61,7 @@
     .game-row:last-child{border-bottom:none;}
     .opportunity-scroll{overflow-x:auto}.opportunity-table{min-width:355px}.opportunity-table th:first-child{width:30%}.opportunity-facts{margin-top:8px;color:var(--text-muted);font:10px 'IBM Plex Mono',monospace;line-height:1.6}
     .actual-distribution{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.actual-distribution>div{padding:8px;border:1px solid var(--border);border-radius:var(--radius-control);background:rgba(255,255,255,.025)}.actual-distribution small{display:block;color:var(--text-muted);font:9px 'IBM Plex Mono',monospace}.actual-distribution b{display:block;margin:5px 0;color:var(--text);font:700 16px 'IBM Plex Mono',monospace}.actual-distribution meter{display:block;width:100%;height:5px;accent-color:var(--brand)}@media(max-width:600px){.actual-distribution small{font-size:8px}.actual-distribution b{font-size:14px}}
+    .matchup-grade{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;background:rgba(7,9,11,.68);border:1px solid rgba(255,255,255,.1);border-radius:var(--radius-control)}.matchup-grade small{display:block;color:var(--text-muted);font:9px 'IBM Plex Mono',monospace}.matchup-grade strong{display:block;margin-top:4px;color:var(--text);font:700 13px 'IBM Plex Mono',monospace}.matchup-grade b{font:700 20px 'IBM Plex Mono',monospace}.matchup-grade.favorable{border-color:rgba(0,220,110,.42)}.matchup-grade.favorable b{color:var(--brand)}.matchup-grade.difficult{border-color:rgba(255,80,80,.38)}.matchup-grade.difficult b{color:var(--danger)}.matchup-grade.neutral b{color:var(--amber)}.matchup-grade-note{margin:-4px 0 12px;color:var(--text-muted);font-size:10px;line-height:1.45}
     .opportunity-card{background:linear-gradient(145deg,rgba(13,21,19,.98),rgba(10,14,17,.98));border-color:rgba(0,220,110,.3)}.opportunity-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}.opportunity-head .sec-title{margin:0;color:var(--brand)}.opportunity-season{color:var(--text-muted);font:10px 'IBM Plex Mono',monospace;white-space:nowrap}.opportunity-table{width:100%;border-collapse:collapse;table-layout:fixed}.opportunity-table th{padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.1);color:var(--text-muted);font:9px 'IBM Plex Mono',monospace;text-align:right}.opportunity-table th:first-child{text-align:left;width:34%}.opportunity-table td{padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.06);text-align:right;color:var(--text);font:700 13px 'IBM Plex Mono',monospace}.opportunity-table tr:last-child td{border-bottom:0}.opportunity-table td:first-child{text-align:left;font:600 11px 'IBM Plex Mono',monospace;color:var(--text-secondary)}.opportunity-recent{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid rgba(255,255,255,.09)}.opportunity-recent select{max-width:200px;min-height:34px;padding:6px 9px;font-size:11px}.opportunity-recent-games{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.opportunity-recent-games>div{min-width:54px;padding:7px 8px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:var(--radius-control);text-align:center}.opportunity-recent-games small{display:block;color:var(--text-muted);font:9px 'IBM Plex Mono',monospace}.opportunity-recent-games b{display:block;margin-top:3px;color:var(--text);font:700 13px 'IBM Plex Mono',monospace}@media(max-width:600px){.opportunity-table th:first-child{width:31%}.opportunity-table td{font-size:12px}.opportunity-table td:first-child{font-size:10px}.opportunity-recent-games{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.opportunity-recent-games>div{min-width:0;padding:6px 3px}.opportunity-recent-games small{font-size:8px}.opportunity-recent-games b{font-size:12px}}
     .game-log-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.game-log-head .sec-title{margin:0}.game-log-count{color:var(--text-muted);font:10px 'IBM Plex Mono',monospace}.game-log-tools{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;align-items:end}.game-log-tools label,.game-log-range label{display:grid;gap:5px;color:var(--text-muted);font:10px 'IBM Plex Mono',monospace}.game-log-tools .tool-input,.game-log-range .tool-input{min-height:40px;padding:8px 10px;font-size:12px}.game-log-tools select{color-scheme:dark}.game-log-apply{min-height:40px;padding:8px 16px;white-space:nowrap}.game-log-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.game-log-results{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);color:var(--text-muted);font-size:11px}.game-log-results button{background:transparent;border:0;color:var(--text-secondary);font-size:11px;cursor:pointer}.game-log-empty{padding:14px 0;color:var(--text-muted);font-size:11px}@media(max-width:600px){.game-log-tools{grid-template-columns:1fr 1fr}.game-log-tools label:first-child{grid-column:1/-1}.game-log-apply{width:100%}.game-log-range{grid-template-columns:1fr 1fr}}
     .hit-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
@@ -143,6 +144,9 @@ const HIT_STATS=[
   {label:"Singles",calc:s=>{const sg=(s.hits||0)-(s.doubles||0)-(s.triples||0)-(s.homeRuns||0);return sg>=0?sg:null;}},
   {label:"Total Bases",calc:s=>{const sg=(s.hits||0)-(s.doubles||0)-(s.triples||0)-(s.homeRuns||0);return sg+2*(s.doubles||0)+3*(s.triples||0)+4*(s.homeRuns||0);}},
   {label:"Home Runs",calc:s=>s.homeRuns},
+  {label:"Doubles",calc:s=>s.doubles},
+  {label:"Triples",calc:s=>s.triples},
+  {label:"Hit By Pitch",calc:s=>s.hitByPitch},
   {label:"RBIs",calc:s=>s.rbi},
   {label:"Runs",calc:s=>s.runs},
   {label:"Stolen Bases",calc:s=>s.stolenBases},
@@ -150,6 +154,8 @@ const HIT_STATS=[
   {label:"Walks",calc:s=>s.baseOnBalls},
   {label:"Hits+Runs+RBIs",calc:s=>(s.hits||0)+(s.runs||0)+(s.rbi||0)},
   {label:"At Bats",calc:s=>s.atBats},
+  {label:"Plate Appearances",calc:s=>s.plateAppearances},
+  {label:"Pitches Seen",calc:s=>s.numberOfPitches},
   {label:"PP Fantasy Score",calc:s=>{const sg=(s.hits||0)-(s.doubles||0)-(s.triples||0)-(s.homeRuns||0);return sg*3+(s.doubles||0)*5+(s.triples||0)*8+(s.homeRuns||0)*10+(s.runs||0)*2+(s.rbi||0)*2+(s.baseOnBalls||0)*2+(s.hitByPitch||0)*2+(s.stolenBases||0)*5;}},
   {label:"UD Fantasy Score",calc:s=>{const sg=(s.hits||0)-(s.doubles||0)-(s.triples||0)-(s.homeRuns||0);return sg*3+(s.doubles||0)*6+(s.triples||0)*8+(s.homeRuns||0)*10+(s.baseOnBalls||0)*3+(s.hitByPitch||0)*3+(s.rbi||0)*2+(s.runs||0)*2+(s.stolenBases||0)*4;}},
 ];
@@ -160,6 +166,7 @@ const PIT_STATS=[
   {label:"Walks Allowed",calc:s=>s.baseOnBalls},
   {label:"Outs Recorded",calc:s=>{const p=(s.inningsPitched||"0").toString().split(".");return parseInt(p[0])*3+(parseInt(p[1])||0);}},
   {label:"Pitches Thrown",calc:s=>s.numberOfPitches||s.pitchesThrown},
+  {label:"Batters Faced",calc:s=>s.battersFaced},
   {label:"HR Allowed",calc:s=>s.homeRuns},
   {label:"PP Fantasy Score",calc:s=>{const p=(s.inningsPitched||"0").toString().split(".");const outs=parseInt(p[0])*3+(parseInt(p[1])||0);const ip=parseInt(p[0])+(parseInt(p[1])||0)/3;const qs=(ip>=6&&(s.earnedRuns||0)<=3)?4:0;return (s.wins||0)*6+qs+(s.strikeOuts||0)*3+outs*1+(s.earnedRuns||0)*-3;}},
   {label:"UD Fantasy Score",calc:s=>{const p=(s.inningsPitched||"0").toString().split(".");const ip=parseInt(p[0])+(parseInt(p[1])||0)/3;const qs=(ip>=6&&(s.earnedRuns||0)<=3)?5:0;return (s.wins||0)*5+qs+(s.strikeOuts||0)*3+ip*3+(s.earnedRuns||0)*-3;}},
@@ -167,7 +174,10 @@ const PIT_STATS=[
 const ES_STATS={
   cs2:[
     {label:"Kills",calc:g=>g.kills},
+    {label:"Deaths",calc:g=>g.deaths},
+    {label:"Assists",calc:g=>g.assists},
     {label:"Headshots",calc:g=>g.headshots},
+    {label:"HS %",calc:g=>g.headshots!=null&&g.kills>0?Math.round(g.headshots/g.kills*100):null},
   ],
   lol:[
     {label:"Kills",calc:g=>g.kills},
@@ -221,8 +231,39 @@ function nflMatchupLens(stat) {
   const label=String(stat||'').toLowerCase();
   if(label.includes('pass')||label.includes('interception')) return {keys:['EPA/PLAY','SUCCESS %','EXPLOSIVE %','SACK RATE'],boxKeys:label.includes('yard')?['PASS YDS/G']:label.includes('td')?['PASS TD/G']:label.includes('completion')?['COMPLETIONS/G']:label.includes('attempt')?['ATTEMPTS/G']:['INT/G']};
   if(label.includes('rush')||label.includes('carr')) return {keys:['RUSH YDS/CARRY','SUCCESS %','EXPLOSIVE %'],boxKeys:label.includes('td')?['RUSH TD/G']:label.includes('carr')?['CARRIES/G']:['RUSH YDS/G']};
-  if(label.includes('rec')||label.includes('target')) return {keys:['REC YDS/TARGET','SUCCESS %','EXPLOSIVE %'],boxKeys:label.includes('target')?['TARGETS/G']:label.includes('reception')?['RECEPTIONS/G']:['REC YDS/G']};
+  if(label.includes('rec')||label.includes('target')) return {keys:['REC YDS/TARGET','SUCCESS %','EXPLOSIVE %'],boxKeys:label.includes('target')?['TARGETS/G']:label.includes('reception')?['RECEPTIONS/G']:label.includes('td')?['REC TD/G']:['REC YDS/G']};
   return {keys:[],boxKeys:[]};
+}
+function matchupGrade(defense,sport,stat,mlbGroup){
+  if(!defense?.stats)return null;
+  const label=String(stat||'').toLowerCase();
+  let keys=[],values=defense.stats,leagueSize=30;
+  if(sport==='NBA'){
+    if(label==='points')keys=['POINTS'];
+    else if(label==='rebounds')keys=['REBOUNDS'];
+    else if(label==='assists')keys=['ASSISTS'];
+    else if(label==='3-pointers')keys=['3PM'];
+    else if(label==='pra')keys=['POINTS','REBOUNDS','ASSISTS'];
+    else if(label==='pr')keys=['POINTS','REBOUNDS'];
+    else if(label==='pa')keys=['POINTS','ASSISTS'];
+    else if(label==='ra')keys=['REBOUNDS','ASSISTS'];
+  }else if(sport==='NFL'){
+    leagueSize=32;
+    if(label.includes('+'))return null;
+    const lens=nflMatchupLens(stat);
+    if(label==='interceptions')return null;
+    const direct=lens.boxKeys.filter(key=>defense.boxScore?.stats?.[key]?.rank);
+    if(direct.length){keys=direct;values=defense.boxScore.stats;}
+    else keys=lens.keys;
+  }else if(sport==='NHL'){
+    leagueSize=32;
+    if(label==='shots on goal')keys=['SHOTS AGAINST/G'];
+    else if(['goals','assists','points'].includes(label))keys=['GOALS AGAINST/G'];
+  }else if(sport==='MLB'&&mlbGroup==='hitting')keys=['ERA','WHIP'];
+  const ranks=keys.map(key=>Number(values[key]?.rank)).filter(rank=>Number.isInteger(rank)&&rank>=1&&rank<=leagueSize);
+  if(!ranks.length)return null;
+  const grade=Math.round(ranks.reduce((sum,rank)=>sum+(rank-1)/(leagueSize-1)*100,0)/ranks.length);
+  return {grade,label:grade>=66?'FAVORABLE':grade<=33?'DIFFICULT':'NEUTRAL',basis:keys.filter(key=>values[key]?.rank).join(' · '),count:ranks.length};
 }
 function seasonForSport(sport,date){
   const year=Number(String(date).slice(0,4)),month=Number(String(date).slice(5,7));
@@ -268,9 +309,15 @@ const NFL_STATS=[
   {label:"Interceptions", calc:g=>g.passInt||0},
   {label:"Carries",       calc:g=>g.rushAtt||0},
   {label:"Targets",       calc:g=>g.tgt||0},
+  {label:"Rec TDs",       calc:g=>g.recTDs||0},
+  {label:"Rush+Rec Yards",calc:g=>(g.rushYds||0)+(g.recYds||0)},
+  {label:"Rush+Rec TDs", calc:g=>(g.rushTDs||0)+(g.recTDs||0)},
+  {label:"Fumbles",       calc:g=>g.fum||0},
   {label:"Touchdowns",    calc:g=>(g.passTDs||0)+(g.rushTDs||0)+(g.recTDs||0)},
   {label:"Kicking Points",calc:g=>(g.fgm||0)*3+(g.xpm||0)},
   {label:"Field Goals Made",calc:g=>g.fgm||0},
+  {label:"Field Goal Attempts",calc:g=>g.fga||0},
+  {label:"Extra Points Made",calc:g=>g.xpm||0},
 ];
 const CFB_STATS=NFL_STATS; // same stat structure
 
@@ -280,7 +327,11 @@ const WNBA_STATS=[
   {label:"Assists",   calc:g=>g.ast},
   {label:"Steals",    calc:g=>g.stl},
   {label:"Blocks",    calc:g=>g.blk},
+  {label:"Blks+Stls",calc:g=>(g.blk||0)+(g.stl||0)},
   {label:"3-Pointers",calc:g=>g.fg3m},
+  {label:"3-Point Attempts",calc:g=>g.fg3a},
+  {label:"FG Attempts",calc:g=>g.fga},
+  {label:"Minutes",calc:g=>g.min},
   {label:"Turnovers", calc:g=>g.tov},
   {label:"PRA",       calc:g=>(g.pts||0)+(g.reb||0)+(g.ast||0)},
   {label:"PR",        calc:g=>(g.pts||0)+(g.reb||0)},
@@ -296,7 +347,11 @@ const NBA_STATS=[
   {label:"Assists",    calc:g=>g.ast},
   {label:"Steals",     calc:g=>g.stl},
   {label:"Blocks",     calc:g=>g.blk},
+  {label:"Blks+Stls", calc:g=>(g.blk||0)+(g.stl||0)},
   {label:"3-Pointers", calc:g=>g.fg3m},
+  {label:"3-Point Attempts",calc:g=>g.fg3a},
+  {label:"FG Attempts",calc:g=>g.fga},
+  {label:"Minutes",calc:g=>g.min},
   {label:"Turnovers",  calc:g=>g.tov},
   {label:"FG Made",    calc:g=>g.fgm},
   {label:"FT Made",    calc:g=>g.ftm},
@@ -305,13 +360,18 @@ const NBA_STATS=[
   {label:"PR",         calc:g=>(g.pts||0)+(g.reb||0)},
   {label:"PA",         calc:g=>(g.pts||0)+(g.ast||0)},
   {label:"RA",         calc:g=>(g.reb||0)+(g.ast||0)},
+  // Official NBA PrizePicks scoring chart: prizepicks.com/playbook-article/how-to-play-prizepicks-nba-fantasy-scoring-system
+  {label:"PP Fantasy Score",calc:g=>(g.pts||0)+(g.reb||0)*1.2+(g.ast||0)*1.5+(g.blk||0)*3+(g.stl||0)*3-(g.tov||0)},
 ];
 const NHL_STATS=[
   {label:'Goals',         calc:g=>g.stat.goals||0},
   {label:'Assists',       calc:g=>g.stat.assists||0},
   {label:'Points',        calc:g=>g.stat.points||0},
   {label:'Shots on Goal', calc:g=>g.stat.shots||0},
-  {label:'Blocked Shots', calc:g=>g.stat.blockedShots||0},
+  {label:'Blocked Shots', calc:g=>g.stat.blockedShots},
+  {label:'Hits',          calc:g=>g.stat.hits},
+  {label:'Power Play Points',calc:g=>g.stat.powerPlayPoints},
+  {label:'Penalty Minutes',calc:g=>g.stat.pim},
   {label:'Saves',         calc:g=>g.stat.saves||0},
   {label:'Goals Against', calc:g=>g.stat.goalsAgainst||0},
 ];
@@ -612,6 +672,7 @@ function App(){
   const prizePicksSport=isMLB?'mlb':isNFL?'nfl':isCFB?'cfb':isNHL?'nhl':isWNBA?'wnba':isNBA?'nba':isTennis?'tennis':isES?(esGame==='dota2'?'dota':esGame):null;
   const activeStatLabel=statList[statIdx]?.label||'';
   const nflLens=isNFL&&matchup?.defense?nflMatchupLens(activeStatLabel):null;
+  const shownMatchupGrade=matchupGrade(matchup?.defense,sport,activeStatLabel,mlbGrp);
   useEffect(()=>{setStatQuery(statList[0]?.label||"");},[sport,mlbGrp,esGame]);
   const chooseStat=value=>{const idx=statList.findIndex(s=>s.label.toLowerCase()===value.trim().toLowerCase());if(idx>=0){setStatIdx(idx);setStatQuery(statList[idx].label);return true;}return false;};
   const submitGlobalSearch=async()=>{
@@ -828,8 +889,8 @@ function App(){
       return{
         kills:(m1?.kills||0)+(m2?.kills||0),
         deaths:(m1?.deaths||0)+(m2?.deaths||0),
-        assists:(m1?.assists||0)+(m2?.assists||0),
-        headshots:g.headshots||(m1?.headshots||0)+(m2?.headshots||0),
+        assists:m1?.assists==null||m2?.assists==null?null:m1.assists+m2.assists,
+        headshots:m1?.headshots==null||m2?.headshots==null?null:m1.headshots+m2.headshots,
         cs:(m1?.cs||0)+(m2?.cs||0),
         gpm:cnt>0?Math.round(((m1?.gpm||0)+(m2?.gpm||0))/cnt):0,
         xpm:cnt>0?Math.round(((m1?.xpm||0)+(m2?.xpm||0))/cnt):0,
@@ -841,8 +902,8 @@ function App(){
       return{
         kills:(m1?.kills||0)+(m2?.kills||0)+(m3?.kills||0),
         deaths:(m1?.deaths||0)+(m2?.deaths||0)+(m3?.deaths||0),
-        assists:(m1?.assists||0)+(m2?.assists||0)+(m3?.assists||0),
-        headshots:g.headshots||(m1?.headshots||0)+(m2?.headshots||0)+(m3?.headshots||0),
+        assists:[m1,m2,m3].some(m=>m?.assists==null)?null:m1.assists+m2.assists+m3.assists,
+        headshots:[m1,m2,m3].some(m=>m?.headshots==null)?null:m1.headshots+m2.headshots+m3.headshots,
         cs:(m1?.cs||0)+(m2?.cs||0)+(m3?.cs||0),
       };
     }
@@ -852,18 +913,17 @@ function App(){
   const statLabel=statList[statIdx]?.label||'';
   const getVal=g=>{
     try{
-      // CS2 headshots: read directly from API, return null (shows '-') if GRID has no data
-      if(isCS2&&statLabel==='Headshots') return g.headshots>0?g.headshots:null;
-      if(isCS2&&statLabel==='HS %') return (g.headshots>0&&g.kills>0)?Math.round(g.headshots/g.kills*100):null;
       const d=resolveG(g);if(d===null)return null;
+      if(isCS2&&statLabel==='Headshots')return d.headshots;
+      if(isCS2&&statLabel==='HS %')return d.headshots!=null&&d.kills>0?Math.round(d.headshots/d.kills*100):null;
       return isMLB?statList[statIdx].calc(d.stat):statList[statIdx].calc(d);
     }catch{return null;}
   };
   const getCV=g=>{
     try{
-      if(isCS2&&statLabel==='Headshots') return g.headshots>0?g.headshots:null;
-      if(isCS2&&statLabel==='HS %') return (g.headshots>0&&g.kills>0)?Math.round(g.headshots/g.kills*100):null;
       const d=resolveG(g);if(d===null)return null;
+      if(isCS2&&statLabel==='Headshots')return d.headshots;
+      if(isCS2&&statLabel==='HS %')return d.headshots!=null&&d.kills>0?Math.round(d.headshots/d.kills*100):null;
       return isMLB?statList[statIdx].calc(d.stat):statList[statIdx].calc(d);
     }catch{return null;}
   };
@@ -905,7 +965,7 @@ function App(){
   const logSlice=filteredLogGames.slice(logPage*LOG_PER_PAGE,(logPage+1)*LOG_PER_PAGE);
   const careerR=careerAllG.length>0?hitRate(careerAllG,getCV,lineNum,ou):null;
   const h2hR=h2hG.length?hitRate(h2hG,getVal,lineNum,ou):null;
-  const analysisValues=chartGames.map(getVal).map(Number).filter(Number.isFinite);
+  const analysisValues=chartGames.map(getVal).filter(v=>v!=null).map(Number).filter(Number.isFinite);
   const analysisAvg=analysisValues.length?analysisValues.reduce((a,b)=>a+b,0)/analysisValues.length:null;
   const analysisSorted=[...analysisValues].sort((a,b)=>a-b);
   const analysisMedian=analysisSorted.length?(analysisSorted[Math.floor((analysisSorted.length-1)/2)]+analysisSorted[Math.floor(analysisSorted.length/2)])/2:null;
@@ -1202,6 +1262,8 @@ function App(){
       {!canCheck&&!loading&&<div style={{fontSize:10,color:"rgba(255,255,255,0.35)",textAlign:"center",marginTop:6}}>{player?"Add a projection line to see hit rates and the line chart.":"Select a player to load recorded opportunity data."}</div>}
       {loading&&<div style={{textAlign:"center",padding:"24px 0"}}><div className="spinner"/><div style={{marginTop:10,fontSize:11,color:"rgba(255,255,255,0.3)"}}>Fetching data...</div></div>}
 
+        {(isNBA||isWNBA||isNFL||isMLB||isNHL)&&player&&<div className="card matchup-card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}><div><div className="label-sm" style={{marginBottom:3}}>MATCHUP · {(wnbaNextOpp?.opp||'UPCOMING OPPONENT').toUpperCase()} DEFENSE</div></div><span style={{fontSize:9,color:"var(--text-muted)",whiteSpace:"nowrap"}}>{matchup?.defense?.dataQuality?.season?`${matchup.defense.dataQuality.season} SEASON`:"UPCOMING"}</span></div>{matchupLoad?<div style={{fontSize:11,color:"var(--text-muted)",padding:"14px 0"}}>Loading matchup data…</div>:matchup?.defense?<><div className="matchup-position">{matchup.defense.position} <span>POSITION DEFENSE</span></div>{shownMatchupGrade&&<><div className={`matchup-grade ${shownMatchupGrade.label.toLowerCase()}`}><div><small>MATCHUP SCORE · {activeStatLabel.toUpperCase()}</small><strong>{shownMatchupGrade.label}</strong></div><b>{shownMatchupGrade.grade}/100</b></div><div className="matchup-grade-note">Average of {shownMatchupGrade.count} relevant opponent defensive rank{shownMatchupGrade.count===1?'':'s'} ({shownMatchupGrade.basis}). This is matchup context, not a hit probability.</div></>}{isNFL&&<div className="nfl-matchup-context"><strong>{activeStatLabel.toUpperCase()} LENS</strong><small>{matchup.defense.dataQuality?.sample||"—"} games · {matchup.defense.exposure?.plays||"—"} plays{matchup.defense.exposure?.dropbacks!=null?` · ${matchup.defense.exposure.dropbacks} dropbacks`:""}{matchup.defense.exposure?.carries!=null?` · ${matchup.defense.exposure.carries} carries`:""}{matchup.defense.exposure?.targets!=null?` · ${matchup.defense.exposure.targets} named targets`:""}</small></div>}<div className="matchup-rank-grid">{Object.entries(matchup.defense.stats).sort(([a],[b])=>isNFL?(Number(nflLens?.keys?.includes(b))-Number(nflLens?.keys?.includes(a))):0).map(([label,v])=><div className={`matchup-rank ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`} key={label}><span>{/^(POINTS|REBOUNDS|ASSISTS|PRA|3PM|EPA\/PLAY|SUCCESS %|EXPLOSIVE %)$/.test(label)?`${label} ALLOWED`:label}</span><b>{v.value}</b><small>{v.rank!=null?`#${v.rank} defense`:"team metric"}</small>{isNFL&&v.leagueAverage!=null&&<small>League avg {v.leagueAverage}</small>}</div>)}</div>{isNFL&&matchup.defense.boxScore&&<div className="nfl-boxscore"><div className="nfl-boxscore-head"><strong>POSITION BOX SCORES ALLOWED</strong><small>{matchup.defense.boxScore.sample} games · all {matchup.defense.position}s combined per game</small></div><div className="matchup-rank-grid">{Object.entries(matchup.defense.boxScore.stats).sort(([a],[b])=>Number(nflLens?.boxKeys?.includes(b))-Number(nflLens?.boxKeys?.includes(a))).map(([label,v])=><div key={label} className={`matchup-rank ${nflLens?.boxKeys?.includes(label)?'nfl-focused':''} ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`}><span>{label}</span><b>{v.value}</b><small>#{v.rank} defense</small><small>League avg {v.leagueAverage}</small></div>)}</div></div>}</>:matchup?<div className="matchup-metrics"><div><span>ALLOWED</span><b>{matchup.allowedPoints==null?'—':matchup.allowedPoints}</b><small>per game</small></div><div><span>GAME TEMPO</span><b>{matchup.gameTempo==null?'—':matchup.gameTempo}</b><small>combined</small></div><div><span>SAMPLE</span><b>{matchup.sample||'—'}</b><small>games</small></div></div>:<div style={{fontSize:11,color:"var(--text-muted)",padding:"8px 0"}}>{wnbaNextOpp?.opp?'Current-season matchup data is unavailable.':'No upcoming opponent is available yet.'}</div>}</div>}
+
         {opportunity&&<div className="card opportunity-card">
           <div className="opportunity-head"><div className="sec-title">RECORDED OPPORTUNITY</div><span className="opportunity-season">{opportunity.seasonLabel} · through {opportunity.latestDate}</span></div>
           <div className="opportunity-scroll"><table className="opportunity-table"><thead><tr><th>PER GAME</th><th>L5</th><th>L10</th><th>L20</th><th>SEASON</th></tr></thead><tbody>{opportunity.metrics.map(metric=><tr key={metric.key}><td title={metric.label}>{metric.key}</td><td>{metric.l5?.toFixed(1)??'—'}</td><td>{metric.l10?.toFixed(1)??'—'}</td><td>{metric.l20?.toFixed(1)??'—'}</td><td>{metric.season?.toFixed(1)??'—'}</td></tr>)}</tbody></table></div>
@@ -1211,6 +1273,7 @@ function App(){
         </div>}
 
       {/* ── RESULTS ────────────────────────────────────────────────────────── */}
+
       {hasData&&!loading&&(<>
 
         <div className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:10}}>
@@ -1267,7 +1330,6 @@ function App(){
           </div>
         </div>}
         <div className="card"><div className="label-sm">H2H OPPONENT FILTER</div><div style={{display:"flex",gap:8}}><input className="tool-input" type="text" placeholder="Team or opponent name" value={h2hIn} onChange={e=>setH2hIn(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){setH2hAct(h2hIn.trim());setChartMode("h2h");}}} style={{flex:1}}/><button className="sport-btn active" style={{flex:"0 0 auto",borderRadius:2,padding:"0 16px"}} onClick={()=>{setH2hAct(h2hIn.trim());setChartMode("h2h");}}>VIEW H2H</button>{h2hAct&&<button className="sport-btn" style={{flex:"0 0 auto",borderRadius:2,padding:"0 12px",color:"var(--danger)",borderColor:"rgba(255,77,77,0.3)"}} onClick={()=>{setH2hAct("");setH2hIn("");setChartMode("last10");}}>CLEAR</button>}</div>{h2hAct&&<div style={{marginTop:8,fontSize:11,color:h2hG.length?"var(--brand)":"rgba(255,77,77,0.7)"}}>{h2hG.length?`${h2hG.length} games vs "${h2hAct}"`:`No games found vs "${h2hAct}"`}</div>}</div>
-        {(isNBA||isWNBA||isNFL||isMLB||isNHL)&&wnbaNextOpp?.opp&&<div className="card matchup-card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}><div><div className="label-sm" style={{marginBottom:3}}>MATCHUP · {wnbaNextOpp.opp.toUpperCase()} DEFENSE</div></div><span style={{fontSize:9,color:"var(--text-muted)",whiteSpace:"nowrap"}}>{matchup?.defense?.dataQuality?.season?`${matchup.defense.dataQuality.season} SEASON`:"UPCOMING"}</span></div>{matchupLoad?<div style={{fontSize:11,color:"var(--text-muted)",padding:"14px 0"}}>Loading matchup data…</div>:matchup?.defense?<><div className="matchup-position">{matchup.defense.position} <span>POSITION DEFENSE</span></div>{isNFL&&<div className="nfl-matchup-context"><strong>{activeStatLabel.toUpperCase()} LENS</strong><small>{matchup.defense.dataQuality?.sample||"—"} games · {matchup.defense.exposure?.plays||"—"} plays{matchup.defense.exposure?.dropbacks!=null?` · ${matchup.defense.exposure.dropbacks} dropbacks`:""}{matchup.defense.exposure?.carries!=null?` · ${matchup.defense.exposure.carries} carries`:""}{matchup.defense.exposure?.targets!=null?` · ${matchup.defense.exposure.targets} named targets`:""}</small></div>}<div className="matchup-rank-grid">{Object.entries(matchup.defense.stats).sort(([a],[b])=>isNFL?(Number(nflLens?.keys?.includes(b))-Number(nflLens?.keys?.includes(a))):0).map(([label,v])=><div className={`matchup-rank ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`} key={label}><span>{/^(POINTS|REBOUNDS|ASSISTS|PRA|3PM|EPA\/PLAY|SUCCESS %|EXPLOSIVE %)$/.test(label)?`${label} ALLOWED`:label}</span><b>{v.value}</b><small>{v.rank!=null?`#${v.rank} defense`:"team metric"}</small>{isNFL&&v.leagueAverage!=null&&<small>League avg {v.leagueAverage}</small>}</div>)}</div>{isNFL&&matchup.defense.boxScore&&<div className="nfl-boxscore"><div className="nfl-boxscore-head"><strong>POSITION BOX SCORES ALLOWED</strong><small>{matchup.defense.boxScore.sample} games · all {matchup.defense.position}s combined per game</small></div><div className="matchup-rank-grid">{Object.entries(matchup.defense.boxScore.stats).sort(([a],[b])=>Number(nflLens?.boxKeys?.includes(b))-Number(nflLens?.boxKeys?.includes(a))).map(([label,v])=><div key={label} className={`matchup-rank ${nflLens?.boxKeys?.includes(label)?'nfl-focused':''} ${v.tier==='WORST'?'matchup-soft-green':v.tier==='BEST'?'matchup-soft-blue':''}`}><span>{label}</span><b>{v.value}</b><small>#{v.rank} defense</small><small>League avg {v.leagueAverage}</small></div>)}</div></div>}</>:matchup?<div className="matchup-metrics"><div><span>ALLOWED</span><b>{matchup.allowedPoints==null?'—':matchup.allowedPoints}</b><small>per game</small></div><div><span>GAME TEMPO</span><b>{matchup.gameTempo==null?'—':matchup.gameTempo}</b><small>combined</small></div><div><span>SAMPLE</span><b>{matchup.sample||'—'}</b><small>games</small></div></div>:<div style={{fontSize:11,color:"var(--text-muted)",padding:"8px 0"}}>No current matchup data is available.</div>}</div>}
 
         {isCS2&&(statList[statIdx]?.label==="Headshots"||statList[statIdx]?.label==="HS %")&&<div style={{background:"rgba(255,165,0,0.06)",border:"1px solid rgba(255,165,0,0.2)",borderRadius:4,padding:"10px 14px",fontSize:11,color:"rgba(255,200,100,0.8)",marginBottom:8}}>HS data is sourced from GRID's official broadcast feed. Some events may not be covered. Affected matches show 0. This is a data availability limitation, not a reflection of the player's actual stats.</div>}
         <div className="card game-log-card">

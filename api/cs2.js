@@ -52,7 +52,7 @@ function parseHLTVMatches(html) {
     const oppScore=parseInt((cells[2]||'').match(/\((\d+)\)/)?.[1]);
     games.push({
       kills:parseInt(kdMatch[1]),deaths:parseInt(kdMatch[2]),
-      assists:0,headshots:0,
+      assists:null,headshots:null,
       win:(!isNaN(myScore)&&!isNaN(oppScore))?myScore>oppScore:null,
       map:cells[3]||'',_date:cells[0]||'',
       _opp:(cells[2]||'').replace(/\(\d+\)/,'').trim()
@@ -79,9 +79,9 @@ function groupIntoSeries(maps){
     series.push({
       kills:group.reduce((s,g)=>s+g.kills,0),
       deaths:group.reduce((s,g)=>s+g.deaths,0),
-      assists:0,headshots:0,
+      assists:null,headshots:null,
       win:group.length===1?cur.win:group.filter(g=>g.win).length>group.length/2,
-      maps:ordered.map(g=>({kills:g.kills,deaths:g.deaths,assists:0,headshots:0,map:g.map})),
+      maps:ordered.map(g=>({kills:g.kills,deaths:g.deaths,assists:null,headshots:null,map:g.map})),
       _date:cur._date,_opp:cur._opp
     });
     i+=group.length;

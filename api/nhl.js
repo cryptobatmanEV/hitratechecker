@@ -7,14 +7,14 @@ const seasonYear = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFul
 const SEASON     = Number(`${seasonYear}${seasonYear + 1}`);
 const HEADERS    = { 'User-Agent': 'curl/8.7.1', Accept: 'application/json' };
 
-// Returns Map<gameId, blockedShots> for a player/season/gameType
+// Returns official per-game realtime counts for a player/season/gameType.
 async function fetchBlockedShots(playerId, season, gameType) {
   try {
     const cayenne = encodeURIComponent(`playerId=${playerId} and seasonId=${season} and gameTypeId=${gameType}`);
     const r = await fetch(`${STATS_BASE}/skater/realtime?isAggregate=false&isGame=true&limit=100&sort=gameDate&cayenneExp=${cayenne}`, { headers: HEADERS });
     if (!r.ok) return new Map();
     const d = await r.json();
-    return new Map((d.data || []).map(g => [g.gameId, g.blockedShots || 0]));
+    return new Map((d.data || []).map(g => [g.gameId, { blockedShots: g.blockedShots ?? null, hits: g.hits ?? null }]));
   } catch { return new Map(); }
 }
 
@@ -25,7 +25,10 @@ function mapGame(g, blkMap = new Map()) {
       assists:      g.assists      || 0,
       points:       (g.goals || 0) + (g.assists || 0),
       shots:        g.shots        || 0,
-      blockedShots: blkMap.get(g.gameId) || 0,
+      blockedShots: blkMap.get(g.gameId)?.blockedShots ?? null,
+      hits:         blkMap.get(g.gameId)?.hits ?? null,
+      powerPlayPoints: g.powerPlayPoints ?? null,
+      pim:          g.pim          ?? null,
       saves:        (g.shotsAgainst || 0) - (g.goalsAgainst || 0),
       goalsAgainst: g.goalsAgainst || 0,
       toi:          g.toi          || '0:00',
