@@ -152,7 +152,7 @@ export default async function handler(req, res) {
     }
     if (league === 'nba') {
       const defense = await publicNbaDvp(teamId, req.query.position);
-      if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: 'Position-specific rates and league ranks are calculated from public NBA game data.' });
+      if (defense) return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: null, source: defense.source, defense, note: defense.note });
     }
     if (league === 'nfl') {
       const teams = await espnGet('https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams');
