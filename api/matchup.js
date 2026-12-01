@@ -1,8 +1,9 @@
 export const config = { maxDuration: 20 };
 import { seasonFor as appSeasonFor } from './_seasons.js';
 import fs from 'node:fs';
+import path from 'node:path';
 
-const NFL_DVP = JSON.parse(fs.readFileSync(new URL('./nfl-dvp-2026.json', import.meta.url), 'utf8'));
+const NFL_DVP = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'api', 'nfl-dvp-2026.json'), 'utf8'));
 
 const UA = 'curl/8.7.1';
 
