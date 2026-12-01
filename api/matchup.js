@@ -151,6 +151,14 @@ export default async function handler(req, res) {
       const games = (data.games || []).map(g => nhlScore(g, opponentId)).filter(Boolean).slice(-20);
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
       const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
+      const clubId = (data.games || []).map(g => String(g.homeTeam?.abbrev || '') === String(opponentId) ? g.homeTeam?.id : g.awayTeam?.id).find(Boolean);
+      const summary = clubId ? await espnGet(`https://api.nhle.com/stats/rest/en/team/summary?isAggregate=false&isGame=false&start=0&limit=50&cayenneExp=seasonId=${season}%20and%20teamId=${encodeURIComponent(clubId)}`).catch(() => null) : null;
+      const stat = summary?.data?.[0];
+      if (stat) {
+        const stats = { 'GOALS AGAINST/G': { value: Number(stat.goalsAgainstPerGame), rank: null, tier: 'MID' }, 'SHOTS AGAINST/G': { value: Number(stat.shotsAgainstPerGame), rank: null, tier: 'MID' }, 'PENALTY KILL %': { value: `${(Number(stat.penaltyKillPct || 0) * 100).toFixed(1)}%`, rank: null, tier: 'MID' }, 'GOALS FOR/G': { value: Number(stat.goalsForPerGame), rank: null, tier: 'MID' }, 'SHOTS FOR/G': { value: Number(stat.shotsForPerGame), rank: null, tier: 'MID' } };
+        const source = `NHL Stats API · ${season} team summary`;
+        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source, defense: defensePayload('TEAM', opponentId, stats, source, 'Live team defense and special-teams context. Player-position defensive ranks are not published by this source.'), note: 'Team defense metrics are shown with the schedule-based scoring environment.' });
+      }
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'NHL season schedule', note: 'Goals allowed and game tempo are calculated from completed NHL games.' });
     }
     const sport = league === 'nfl' ? 'football' : 'basketball';
