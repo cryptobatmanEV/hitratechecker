@@ -87,7 +87,7 @@ function nhlScore(game, teamId) {
 }
 
 function matchupSummary(stats) {
-  const ranks = Object.values(stats || {}).map(v => Number(v?.rank)).filter(Number.isFinite);
+  const ranks = Object.values(stats || {}).filter(v => v?.rank != null).map(v => Number(v.rank)).filter(Number.isFinite);
   if (!ranks.length) return { grade: null, label: 'UNAVAILABLE', confidence: 'LOW', explanation: 'There is not enough ranked defensive data to grade this matchup.' };
   const score = ranks.reduce((sum, rank) => sum + ((Math.max(1, Math.min(30, rank)) - 1) / 29) * 100, 0) / ranks.length;
   const grade = Math.round(score);
