@@ -24,6 +24,28 @@ function completedScore(comp, teamId) {
   return { own, against, total: own + against };
 }
 
+function mlbScore(game, teamId) {
+  const away = game.teams?.away;
+  const home = game.teams?.home;
+  const own = String(away?.team?.id) === String(teamId) ? away : home;
+  const opp = own === away ? home : away;
+  const ownScore = Number(own?.score);
+  const oppScore = Number(opp?.score);
+  if (!Number.isFinite(ownScore) || !Number.isFinite(oppScore)) return null;
+  return { own: ownScore, against: oppScore, total: ownScore + oppScore };
+}
+
+function nhlScore(game, teamId) {
+  const away = game.awayTeam;
+  const home = game.homeTeam;
+  const own = String(away?.abbrev) === String(teamId) ? away : home;
+  const opp = own === away ? home : away;
+  const ownScore = Number(own?.score);
+  const oppScore = Number(opp?.score);
+  if (!Number.isFinite(ownScore) || !Number.isFinite(oppScore)) return null;
+  return { own: ownScore, against: oppScore, total: ownScore + oppScore };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
@@ -31,8 +53,23 @@ export default async function handler(req, res) {
   if (!['nba', 'wnba', 'nfl', 'mlb', 'nhl'].includes(String(league)) || !teamId || !opponentId) return res.status(400).json({ error: 'league, teamId, and opponentId are required' });
 
   try {
-    if (league === 'nhl') return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: 0, source: 'NHL schedule', note: 'NHL matchup schedule connected. Detailed position-defense rates will be added from the NHL team splits feed.' });
-    if (league === 'mlb') return res.json({ opponentId, allowedPoints: null, gameTempo: null, sample: 0, source: 'MLB schedule', note: 'MLB matchup schedule connected. Pitcher and handedness matchup splits are shown in the existing MLB panels.' });
+    if (league === 'mlb') {
+      const year = new Date().getUTCFullYear();
+      const data = await espnGet(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&season=${year}&teamId=${encodeURIComponent(opponentId)}&gameType=R`);
+      const games = (data.dates || []).flatMap(d => d.games || []).map(g => mlbScore(g, opponentId)).filter(Boolean).slice(-20);
+      const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
+      const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
+      return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
+    }
+    if (league === 'nhl') {
+      const year = new Date().getUTCFullYear();
+      const season = Number(`${year}${year + 1}`);
+      const data = await espnGet(`https://api-web.nhle.com/v1/club-schedule-season/${encodeURIComponent(opponentId)}/${season}`);
+      const games = (data.games || []).map(g => nhlScore(g, opponentId)).filter(Boolean).slice(-20);
+      const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
+      const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
+      return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'NHL season schedule', note: 'Goals allowed and game tempo are calculated from completed NHL games.' });
+    }
     const sport = league === 'nfl' ? 'football' : 'basketball';
     const season = seasonFor(league);
     const [teamSchedule, opponentSchedule] = await Promise.all([

@@ -2,7 +2,8 @@ export const config = { maxDuration: 30 };
 
 const STATS_BASE = 'https://api.nhle.com/stats/rest/en';
 const WEB_BASE   = 'https://api-web.nhle.com/v1';
-const SEASON     = 20252026;
+const seasonYear = new Date().getUTCFullYear();
+const SEASON     = Number(`${seasonYear}${seasonYear + 1}`);
 const HEADERS    = { 'User-Agent': 'curl/8.7.1', Accept: 'application/json' };
 
 // Returns Map<gameId, blockedShots> for a player/season/gameType
