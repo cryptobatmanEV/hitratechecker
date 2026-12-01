@@ -2,9 +2,11 @@ export const config = { maxDuration: 20 };
 import { seasonFor as appSeasonFor } from './_seasons.js';
 import fs from 'node:fs';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 const NFL_DVP = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'api', 'nfl-dvp-2026.json'), 'utf8'));
 let nflDvpCache = null;
+let nflBoxCache = null;
 const MLB_PITCHING_CACHE = new Map();
 
 const UA = 'curl/8.7.1';
@@ -19,24 +21,54 @@ async function currentNflDvp() {
   const year = seasonFor('nfl');
   if (nflDvpCache?.year === year && Date.now() - nflDvpCache.at < 60 * 60 * 1000) return nflDvpCache;
   try {
-    const release = await fetch('https://api.github.com/repos/sportsdataverse/sportsdataverse-data/releases/tags/nfl_defense_vs_position', { headers: { 'User-Agent': UA } }).then(r => {
-      if (!r.ok) throw new Error(`NFL release metadata ${r.status}`);
-      return r.json();
-    });
-    const asset = release.assets?.find(a => a.name === `defense_vs_position_${year}.parquet`);
-    if (!asset) throw new Error(`No ${year} NFL position-defense release`);
-    const response = await fetch(asset.browser_download_url);
+    const response = await fetch(`https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nfl_defense_vs_position/defense_vs_position_${year}.parquet`);
     if (!response.ok) throw new Error(`NFL position-defense file ${response.status}`);
     const [{ parquetReadObjects }, { compressors }] = await Promise.all([import('hyparquet'), import('hyparquet-compressors')]);
     const rawRows = await parquetReadObjects({ file: await response.arrayBuffer(), compressors });
     const rows = rawRows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value])));
     if (rows.length !== 128 || rows.some(row => row.season !== year || !row.team_id || !row.position_group)) throw new Error('Invalid NFL position-defense release');
-    nflDvpCache = { year, rows, updatedAt: asset.updated_at, status: 'CURRENT_SEASON', at: Date.now() };
+    const modified = response.headers.get('last-modified');
+    nflDvpCache = { year, rows, updatedAt: modified ? new Date(modified).toISOString() : null, status: 'CURRENT_SEASON', at: Date.now() };
     return nflDvpCache;
   } catch {
     if (year !== 2026) return null;
     nflDvpCache = { year, rows: NFL_DVP, updatedAt: '2026-11-30T01:54:23Z', status: 'SNAPSHOT', at: Date.now() };
     return nflDvpCache;
+  }
+}
+
+async function currentNflBoxScores(year) {
+  if (nflBoxCache?.year === year && Date.now() - nflBoxCache.at < 60 * 60 * 1000) return nflBoxCache;
+  try {
+    const response = await fetch(`https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${year}.csv.gz`);
+    if (!response.ok) throw new Error(`NFL weekly stats file ${response.status}`);
+    const { parse } = await import('csv-parse/sync');
+    const rows = parse(gunzipSync(Buffer.from(await response.arrayBuffer())), { columns: true, skip_empty_lines: true });
+    const groups = new Map();
+    const fields = ['passing_yards','passing_tds','completions','attempts','passing_interceptions','rushing_yards','rushing_tds','carries','receiving_yards','receiving_tds','receptions','targets'];
+    for (const row of rows) {
+      const position = row.position_group;
+      if (!['QB','RB','WR','TE'].includes(position) || row.season_type !== 'REG' || !row.opponent_team || !row.game_id) continue;
+      const key = `${row.opponent_team}|${row.game_id}|${position}`;
+      if (!groups.has(key)) groups.set(key, { team: row.opponent_team, position, gameId: row.game_id, totals: Object.fromEntries(fields.map(field => [field, 0])) });
+      const game = groups.get(key);
+      for (const field of fields) game.totals[field] += Number(row[field]) || 0;
+    }
+    const byTeam = new Map();
+    for (const game of groups.values()) {
+      const key = `${game.team}|${game.position}`;
+      if (!byTeam.has(key)) byTeam.set(key, { team: game.team, position: game.position, games: 0, totals: Object.fromEntries(fields.map(field => [field, 0])) });
+      const summary = byTeam.get(key);
+      summary.games++;
+      for (const field of fields) summary.totals[field] += game.totals[field];
+    }
+    if (byTeam.size < 120) throw new Error('Incomplete NFL weekly stats release');
+    const modified = response.headers.get('last-modified');
+    nflBoxCache = { year, rows: [...byTeam.values()], updatedAt: modified ? new Date(modified).toISOString() : null, at: Date.now() };
+    return nflBoxCache;
+  } catch (error) {
+    console.error('NFL weekly position stats unavailable:', error);
+    return null;
   }
 }
 
@@ -205,6 +237,25 @@ export default async function handler(req, res) {
         defense.exposure = { plays: row.plays, dropbacks: row.dropbacks, carries: row.carries, targets: row.targets, unattributedTargetShare: row.unattributed_target_share };
         defense.dataQuality.updatedAt = dvp.updatedAt;
         defense.dataQuality.status = dvp.status;
+        const box = await currentNflBoxScores(dvp.year);
+        const boxRow = box?.rows.find(x => x.team === abbr && x.position === group);
+        if (boxRow?.games) {
+          const boxRows = box.rows.filter(x => x.position === group && x.games > 0);
+          const fields = group === 'QB'
+            ? [['PASS YDS/G','passing_yards'],['PASS TD/G','passing_tds'],['COMPLETIONS/G','completions'],['ATTEMPTS/G','attempts'],['INT/G','passing_interceptions']]
+            : group === 'RB'
+              ? [['RUSH YDS/G','rushing_yards'],['RUSH TD/G','rushing_tds'],['CARRIES/G','carries'],['REC YDS/G','receiving_yards'],['RECEPTIONS/G','receptions'],['TARGETS/G','targets']]
+              : [['REC YDS/G','receiving_yards'],['REC TD/G','receiving_tds'],['RECEPTIONS/G','receptions'],['TARGETS/G','targets']];
+          const boxStats = {};
+          for (const [label, field] of fields) {
+            const value = boxRow.totals[field] / boxRow.games;
+            const averages = boxRows.map(x => x.totals[field] / x.games).sort((a,b) => field === 'passing_interceptions' ? b-a : a-b);
+            const rank = averages.findIndex(x => x === value) + 1;
+            const leagueGames = boxRows.reduce((sum,x) => sum+x.games,0);
+            boxStats[label] = { value: Number(value.toFixed(1)), rank, leagueAverage: (boxRows.reduce((sum,x) => sum+x.totals[field],0)/leagueGames).toFixed(1), tier: rank <= 10 ? 'BEST' : rank >= boxRows.length-9 ? 'WORST' : 'MID' };
+          }
+          defense.boxScore = { stats: boxStats, sample: boxRow.games, updatedAt: box.updatedAt, source: 'nflverse weekly player stats' };
+        }
         return res.json({ opponentId, source, defense });
       }
     }
