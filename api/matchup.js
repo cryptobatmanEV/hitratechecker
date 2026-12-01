@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const NFL_DVP = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'api', 'nfl-dvp-2026.json'), 'utf8'));
+const MLB_PITCHING_CACHE = new Map();
 
 const UA = 'curl/8.7.1';
 
@@ -105,6 +106,25 @@ function defensePayload(position, team, stats, source, note, sample = null) {
   return { position, team, stats, source, summary: matchupSummary(stats), dataQuality: { status: 'PARTIAL_LIVE', sample, updatedAt: new Date().toISOString(), source }, note };
 }
 
+async function publicMlbPitching(teamId, year) {
+  const key = `${year}`;
+  const cached = MLB_PITCHING_CACHE.get(key);
+  if (cached && Date.now() - cached.at < 15 * 60 * 1000) return cached.rows.find(x => String(x.teamId) === String(teamId)) || null;
+  const teams = await espnGet(`https://statsapi.mlb.com/api/v1/teams?sportId=1&season=${year}`);
+  const rows = (await Promise.all((teams.teams || []).map(async team => {
+    const response = await espnGet(`https://statsapi.mlb.com/api/v1/teams/${encodeURIComponent(team.id)}/stats?stats=season&group=pitching&season=${year}`).catch(() => null);
+    const stat = response?.stats?.[0]?.splits?.[0]?.stat;
+    return stat ? { teamId: team.id, teamName: team.name, stat } : null;
+  }))).filter(Boolean);
+  MLB_PITCHING_CACHE.set(key, { at: Date.now(), rows });
+  const rankOf = (field, value, lowerIsBetter) => { const ordered = rows.map(x => Number(x.stat[field])).filter(Number.isFinite).sort((a, b) => lowerIsBetter ? a - b : b - a); const rank = ordered.findIndex(x => x === Number(value)) + 1; const total = ordered.length || 30; return { rank: rank || null, tier: rank >= total - 8 ? 'WORST' : rank > 0 && rank <= 10 ? 'BEST' : 'MID' }; };
+  const row = rows.find(x => String(x.teamId) === String(teamId));
+  if (!row) return null;
+  const s = row.stat;
+  const stats = { 'ERA': { value: Number(s.era), ...rankOf('era', s.era, true) }, 'WHIP': { value: Number(s.whip), ...rankOf('whip', s.whip, true) }, 'K/9': { value: Number(s.strikeoutsPer9Inn), ...rankOf('strikeoutsPer9Inn', s.strikeoutsPer9Inn, false) }, 'BB/9': { value: Number(s.walksPer9Inn), ...rankOf('walksPer9Inn', s.walksPer9Inn, true) }, 'HR/9': { value: Number(s.homeRunsPer9), ...rankOf('homeRunsPer9', s.homeRunsPer9, true) }, 'RUNS/G': { value: Number((Number(s.runs || 0) / Math.max(1, Number(s.gamesPlayed) || 1)).toFixed(2)), rank: null, tier: 'MID' } };
+  return { teamId, teamName: row.teamName, stats, sample: Number(s.gamesPlayed) || null, source: `MLB StatsAPI · ${year} team pitching` };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
@@ -118,13 +138,8 @@ export default async function handler(req, res) {
       const games = (data.dates || []).flatMap(d => d.games || []).map(g => mlbScore(g, opponentId)).filter(Boolean).slice(-20);
       const allowed = games.length ? games.reduce((n, g) => n + g.against, 0) / games.length : null;
       const tempo = games.length ? games.reduce((n, g) => n + g.total, 0) / games.length : null;
-      const teamStats = await espnGet(`https://statsapi.mlb.com/api/v1/teams/${encodeURIComponent(opponentId)}/stats?stats=season&group=pitching&season=${year}`).catch(() => null);
-      const stat = teamStats?.stats?.[0]?.splits?.[0]?.stat;
-      if (stat) {
-        const gp = Number(stat.gamesPlayed) || games.length || 1;
-        const stats = { 'ERA': { value: Number(stat.era), rank: null, tier: 'MID' }, 'WHIP': { value: Number(stat.whip), rank: null, tier: 'MID' }, 'K/9': { value: Number(stat.strikeoutsPer9Inn), rank: null, tier: 'MID' }, 'BB/9': { value: Number(stat.walksPer9Inn), rank: null, tier: 'MID' }, 'HR/9': { value: Number(stat.homeRunsPer9), rank: null, tier: 'MID' }, 'RUNS/G': { value: Number((Number(stat.runs || 0) / gp).toFixed(2)), rank: null, tier: 'MID' } };
-        return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: `MLB StatsAPI · ${year} team pitching`, defense: defensePayload('TEAM', String(opponentId), stats, `MLB StatsAPI · ${year} team pitching`, 'Team-level pitching context is live; position-specific batter defense ranks are not published by this source.', gp), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
-      }
+      const pitching = await publicMlbPitching(opponentId, year).catch(() => null);
+      if (pitching) return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: pitching.source, defense: defensePayload('TEAM', pitching.teamName, pitching.stats, pitching.source, 'League-ranked team pitching context is live; batter position-specific ranks are not published by this source.', pitching.sample), note: 'Team pitching metrics are shown with the schedule-based run environment.' });
       return res.json({ opponentId, allowedPoints: allowed == null ? null : Number(allowed.toFixed(1)), gameTempo: tempo == null ? null : Number(tempo.toFixed(1)), sample: games.length, source: 'MLB season schedule', note: 'Runs allowed and game tempo are calculated from completed MLB games. Pitcher/handedness splits remain in the MLB matchup panels.' });
     }
     if (league === 'nba') {
