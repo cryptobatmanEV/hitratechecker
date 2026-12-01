@@ -28,7 +28,23 @@ async function publicNbaDvp(teamId, position) {
     const specs = [['PTS','POINTS'],['REB','REBOUNDS'],['AST','ASSISTS'],['PRA','PRA']];
     const stats = {};
     for (const [key, label] of specs) { const row = dvp[key]?.[bucket]?.[abbr]; if (row) stats[label] = { value: row.value, rank: row.rank, tier: row.tier }; }
-    return Object.keys(stats).length ? { position: bucket, team: abbr, stats, source: `Public NBA DVP · ${path.split('/')[1]}` } : null;
+    try {
+      // StatsBench publishes the current NBA DVP tables, including 3-pointers allowed by position.
+      const team = (teams.sports || []).flatMap(s => (s.leagues || []).flatMap(l => l.teams || [])).map(x => x.team).find(t => String(t?.id) === String(teamId));
+      const html = (await fetch('https://blog.statsbench.com/nba/defense-vs-position/').then(r => r.text())).replace(/\s+/g, ' ');
+      const table = html.match(new RegExp(`<table id="okdvp-${bucket.toLowerCase()}"[\\s\\S]*?<\\/table>`, 'i'))?.[0] || '';
+      const rows = table.split('<tr>');
+      const displayName = String(team?.displayName || '').toLowerCase();
+      const row = rows.find(r => r.toLowerCase().includes(`alt="${displayName}"`)) || '';
+      const cells = [...row.matchAll(/<td[^>]*data-v="([^"]+)"[^>]*>[\\s\\S]*?<small>([^<]+)<\\/small>/gi)];
+      const threes = cells[3];
+      if (threes) {
+        const value = Number(threes[1]);
+        const rank = parseInt(threes[2].replace(/\D/g, ''), 10);
+        if (Number.isFinite(value)) stats['3PM'] = { value, rank: Number.isFinite(rank) ? rank : null, tier: rank <= 10 ? 'WORST' : rank >= 21 ? 'BEST' : 'MID' };
+      }
+    } catch {}
+    return Object.keys(stats).length ? { position: bucket, team: abbr, stats, source: `Public NBA DVP · ${path.split('/')[1]} · 3PM current StatsBench` } : null;
   } catch { return null; }
 }
 
